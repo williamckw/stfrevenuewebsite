@@ -154,15 +154,6 @@ def detail(item, related):
     layout = item.get("cover_layout", "wide")
     if layout not in {"poster", "square", "wide"}:
         layout = "wide"
-    facts = [pretty_day(item["published_at"])]
-    if kind == "events" and item.get("start_date"):
-        dates = pretty_day(item["start_date"])
-        if item.get("end_date") and item["end_date"] != item["start_date"]:
-            dates += " – " + pretty_day(item["end_date"])
-        facts = [dates] + [str(item[key]) for key in ("time", "venue", "city") if item.get(key)]
-    elif kind == "events":
-        facts = ["Published " + pretty_day(item["published_at"])]
-    facts_html = "".join(f'<span>{h(fact)}</span>' for fact in facts)
     detail_rows = []
     if kind == "events":
         if item.get("start_date"):
@@ -171,12 +162,8 @@ def detail(item, related):
                 dates += " – " + pretty_day(item["end_date"])
             detail_rows.append(("Date", dates))
         detail_rows.extend((label, str(item[key])) for key, label in (("time", "Time"), ("venue", "Venue"), ("city", "Location")) if item.get(key))
-    else:
-        detail_rows.append(("Published", pretty_day(item["published_at"])))
     details_html = "".join(f'<div><dt>{h(label)}</dt><dd>{h(value)}</dd></div>' for label, value in detail_rows)
-    feature_side = (f'<aside class="post-feature-details"><p class="post-kicker">{("EVENT DETAILS" if kind == "events" else "STORY DETAILS")}</p>'
-                    f'<h2>{("At a glance" if kind == "events" else "From STF Revenue")}</h2><dl>{details_html}</dl>'
-                    '<a href="../contact.html">Speak with our team <span aria-hidden="true">↗</span></a></aside>') if layout == "poster" else ""
+    event_info = (f'<div class="post-event-info"><p class="post-kicker">EVENT DETAILS</p><dl>{details_html}</dl></div>') if detail_rows else ""
     source = safe_url(item.get("source_url"))
     registration = safe_url(item.get("registration_url"))
     actions = ''
@@ -198,8 +185,8 @@ def detail(item, related):
     related_html = ''.join(card(other, 1) for other in related[:2])
     content = f'''<main id="main" class="post-main"><section class="post-hero"><div class="post-hero-wrap">
 <a class="post-back" href="../updates.html?type={kind}">← News &amp; Events</a><div class="post-header-meta"><p class="post-kicker">{h(category.upper())}</p><span>Published {pretty_day(item["published_at"])}</span></div>
-<h1>{h(item["title"])}</h1><p class="post-deck">{h(item["summary"])}</p>{('<div class="post-facts">' + facts_html + '</div>') if kind == "events" and layout != "poster" else ''}</div></section>
-<div class="post-feature post-feature--{layout}"><figure class="post-cover">{cover_image}</figure>{feature_side}</div>
+<h1>{h(item["title"])}</h1><p class="post-deck">{h(item["summary"])}</p></div></section>
+<div class="post-feature post-feature--{layout}"><figure class="post-cover">{cover_image}</figure></div>{event_info}
 <div class="post-reading"><div class="post-reading-label"><span>{'EVENT OVERVIEW' if kind == 'events' else 'THE STORY'}</span><span>STF REVENUE</span></div>
 <article class="post-content">{markdown(item["body"])}{gallery}<div class="post-actions">{actions}</div></article></div>
 <section class="inner-section tinted post-related"><div class="inner-wrap"><p class="eyebrow red">KEEP EXPLORING <span></span></p><h2>More from STF Revenue</h2>

@@ -214,16 +214,6 @@ function stf_detail(array $item, array $related = [], bool $preview = false): st
         fn($m) => $m[1] . '="../' . $m[2] . '"', $source);
     $source = str_replace('data-page="' . $kind . '"', 'data-page="updates"', $source);
     $layout = in_array($item['cover_layout'] ?? '', ['poster', 'square', 'wide'], true) ? $item['cover_layout'] : 'wide';
-    $facts = [];
-    if ($kind === 'events' && !empty($item['start_date'])) {
-        $dates = stf_date($item['start_date']);
-        if (!empty($item['end_date']) && $item['end_date'] !== $item['start_date']) { $dates .= ' – ' . stf_date($item['end_date']); }
-        $facts[] = $dates;
-        foreach (['time', 'venue', 'city'] as $field) { if (!empty($item[$field])) { $facts[] = $item[$field]; } }
-    } elseif ($kind === 'events') {
-        $facts[] = 'Published ' . stf_date($item['published_at']);
-    } else { $facts[] = stf_date($item['published_at']); }
-    $factHtml = implode('', array_map(fn($x) => '<span>' . stf_h($x) . '</span>', $facts));
     $detailRows = [];
     if ($kind === 'events') {
         if (!empty($item['start_date'])) {
@@ -234,11 +224,9 @@ function stf_detail(array $item, array $related = [], bool $preview = false): st
         foreach (['time' => 'Time', 'venue' => 'Venue', 'city' => 'Location'] as $field => $label) {
             if (!empty($item[$field])) { $detailRows[] = [$label, $item[$field]]; }
         }
-    } else { $detailRows[] = ['Published', stf_date($item['published_at'])]; }
+    }
     $detailsHtml = implode('', array_map(fn($row) => '<div><dt>' . stf_h($row[0]) . '</dt><dd>' . stf_h($row[1]) . '</dd></div>', $detailRows));
-    $featureSide = $layout === 'poster'
-        ? '<aside class="post-feature-details"><p class="post-kicker">' . ($kind === 'events' ? 'EVENT DETAILS' : 'STORY DETAILS') . '</p><h2>' . ($kind === 'events' ? 'At a glance' : 'From STF Revenue') . '</h2><dl>' . $detailsHtml . '</dl><a href="../contact.html">Speak with our team <span aria-hidden="true">↗</span></a></aside>'
-        : '';
+    $eventInfo = $detailRows ? '<div class="post-event-info"><p class="post-kicker">EVENT DETAILS</p><dl>' . $detailsHtml . '</dl></div>' : '';
     $category = $kind === 'events' ? 'EVENTS' : strtoupper($item['category'] ?? 'NEWS');
     $gallery = '';
     foreach ($item['gallery'] ?? [] as $photo) {
@@ -259,8 +247,8 @@ function stf_detail(array $item, array $related = [], bool $preview = false): st
     $relatedHtml = implode('', array_map(fn($x) => stf_card($x, 1), array_slice($related, 0, 2)));
     $main = '<main id="main" class="post-main"><section class="post-hero"><div class="post-hero-wrap">' .
         '<a class="post-back" href="../updates.html?type=' . $kind . '">← News &amp; Events</a><div class="post-header-meta"><p class="post-kicker">' . stf_h($category) . '</p><span>Published ' . stf_h(stf_date($item['published_at'])) . '</span></div>' .
-        '<h1>' . stf_h($item['title']) . '</h1><p class="post-deck">' . stf_h($item['summary']) . '</p>' . ($kind === 'events' && $layout !== 'poster' ? '<div class="post-facts">' . $factHtml . '</div>' : '') . '</div></section>' .
-        '<div class="post-feature post-feature--' . $layout . '"><figure class="post-cover">' . $coverImage . '</figure>' . $featureSide . '</div>' .
+        '<h1>' . stf_h($item['title']) . '</h1><p class="post-deck">' . stf_h($item['summary']) . '</p></div></section>' .
+        '<div class="post-feature post-feature--' . $layout . '"><figure class="post-cover">' . $coverImage . '</figure></div>' . $eventInfo .
         '<div class="post-reading"><div class="post-reading-label"><span>' . ($kind === 'events' ? 'EVENT OVERVIEW' : 'THE STORY') . '</span><span>STF REVENUE</span></div>' .
         '<article class="post-content">' . stf_markdown($item['body']) . $gallery . '<div class="post-actions">' . $actions . '</div></article></div>' .
         '<section class="inner-section tinted post-related"><div class="inner-wrap"><p class="eyebrow red">KEEP EXPLORING <span></span></p><h2>More from STF Revenue</h2>' .
@@ -573,7 +561,7 @@ function stf_edit_page(string $kind, string $slug = '', ?string $error = null): 
     foreach (['auto' => 'Automatic from photo shape', 'wide' => 'Wide photo', 'square' => 'Square artwork', 'poster' => 'Portrait poster'] as $value => $label) {
         $form .= '<option value="' . $value . '"' . ($currentLayout === $value ? ' selected' : '') . '>' . $label . '</option>';
     }
-    $form .= '</select><small>Portrait posters show the full artwork with event details beside it on large screens.</small></label>';
+    $form .= '</select><small>Portrait posters stay fully visible, with event details in a compact strip below.</small></label>';
     foreach ($item['gallery'] ?? [] as $i => $photo) {
         $form .= '<div class="photo"><img src="' . stf_h(stf_admin_image_url($photo['path'] ?? '')) . '" alt=""><div class="photo-fields">' .
             stf_input('Photo description', 'gallery_alt[' . $i . ']', $photo['alt'] ?? '') .
