@@ -75,7 +75,7 @@ pvip = (
         '<p class="inner-lede">Financial thresholds, fees and privileges can change. Ask STF Revenue to confirm the current conditions for your situation before making a decision.</p><a class="inner-link" href="https://stfrevenue.com.my/pvip/">View STF Revenue’s PVIP page <span>↗</span></a>', "tinted")
 )
 
-events = section("OUR EVENTS", "Meet us at the conversation", '<p class="inner-lede">Browse STF Revenue’s recent sessions and roadshows. Event dates and availability should be checked on the original announcement.</p><div class="archive-grid">'
+events = section("OUR EVENTS", "Meet us at the conversation", '<p class="inner-lede">Browse STF Revenue’s sessions and roadshows. Check each event page for dates and details.</p><div class="archive-grid"><!-- CMS_EVENTS -->'
     + ''.join(f'<a class="archive-card" href="{url}"><img src="{image}" alt="" loading="lazy"><div><span>STF REVENUE EVENT</span><h3>{title}</h3><p>{copy}</p><b>View original event ↗</b></div></a>' for title, copy, image, url in [
         ("Achieve Your Ideal Second Life in Malaysia", "A Japanese-language session about long-term living and investment in Malaysia.", "assets/malaysia-family.webp", "https://stfrevenue.com.my/%E2%9C%A8-%E3%83%9E%E3%83%AC%E3%83%BC%E3%82%B7%E3%82%A2%E3%81%A7%E5%8F%B6%E3%81%88%E3%82%8B%E3%80%81%E7%90%86%E6%83%B3%E3%81%AE%E3%82%BB%E3%82%AB%E3%83%B3%E3%83%89%E3%83%A9%E3%82%A4%E3%83%95-%E2%9C%A8/"),
         ("MM2H Private Session in Singapore", "A focused conversation about long-stay, investment and business planning.", "assets/business.webp", "https://stfrevenue.com.my/mm2h-malaysia-private-session-in-singapore-for-selected-investors/"),
@@ -89,7 +89,7 @@ events = section("OUR EVENTS", "Meet us at the conversation", '<p class="inner-l
         ("Singapore Business & Residency Session", "Business setup, compliance and residency planning for decision-makers.", "assets/office.webp", "https://stfrevenue.com.my/singapore-based-session-designed-for-business-owners-investor-and-senior-decision-makers-covering-business-setup-structures-compliance-requirements-and-visa-residency-planning-in-malaysia/"),
     ]) + '</div>')
 
-news = section("NEWS UPDATE", "Stories from STF Revenue", '<p class="inner-lede">Programme explainers, company news and updates from the team. Each story opens the original article for its complete text and date.</p><div class="archive-grid">'
+news = section("NEWS UPDATE", "Stories from STF Revenue", '<p class="inner-lede">Programme explainers, company news and updates from the team.</p><div class="archive-grid"><!-- CMS_NEWS -->'
     + ''.join(f'<a class="archive-card" href="{url}"><img src="{image}" alt="" loading="lazy"><div><span>{tag}</span><h3>{title}</h3><p>{copy}</p><b>Read original article ↗</b></div></a>' for tag, title, copy, image, url in [
         ("MM2H GUIDE", "Complete Guide to Malaysia My Second Home Visa 2026", "An overview of categories, requirements and the application process.", "assets/kl-hero-reference.webp", "https://stfrevenue.com.my/complete-guide-to-malaysia-my-second-home-mm2h-visa-2026/"),
         ("COMPANY NEWS", "STF Revenue’s TRX One-Stop Centre — Chinese Coverage", "Chinese-language coverage of the office opening at The Exchange 106.", "assets/office.webp", "https://stfrevenue.com.my/stf-revenue%E5%9C%A8-trx-%E5%BC%80%E8%AE%BE%E6%96%B0%E7%9A%84%E9%9B%B6%E5%94%AE%E5%8A%9E%E4%BA%8B%E5%A4%84%E4%BD%9C%E4%B8%BA%E4%B8%80%E7%AB%99%E5%BC%8Fmm2h%E4%B8%AD%E5%BF%83-2/"),
@@ -111,6 +111,11 @@ why = (
                ("Nature & travel", "From island coastlines to rainforests and historic towns.")]), "tinted")
     + section("PLACES TO EXPLORE", "From city energy to island calm",
         '<div class="place-grid"><div><img src="assets/kl-hero-reference.webp" alt="Kuala Lumpur" loading="lazy"><h3>Kuala Lumpur</h3></div><div><img src="assets/malaysia-family.webp" alt="Life in Malaysia" loading="lazy"><h3>Malaysia living</h3></div><div><img src="assets/property.webp" alt="Modern Malaysian residences" loading="lazy"><h3>Property & place</h3></div></div>')
+)
+
+updates = (
+    section("THE LATEST", "Stories and conversations", '<p class="inner-lede">Follow STF Revenue’s news, practical guides and events in Malaysia and beyond.</p><div class="archive-grid"><!-- CMS_LATEST --></div>')
+    + section("EXPLORE", "Choose what interests you", '<div class="detail-grid"><a class="detail-card update-choice" href="news.html"><span class="detail-number">01</span><h3>News & Insights</h3><p>Company updates and guides for planning life in Malaysia.</p><strong>Read the news →</strong></a><a class="detail-card update-choice" href="events.html"><span class="detail-number">02</span><h3>Events</h3><p>Meet the team at sessions, exhibitions and roadshows.</p><strong>Browse events →</strong></a></div>', "tinted")
 )
 
 faq = (
@@ -138,13 +143,14 @@ PAGES = {
  "pvip": ("Premium Visa Programme", "A wider view of what’s possible.", "Explore PVIP with guidance from an authorised Malaysian agency.", "assets/business.webp", pvip),
  "events": ("Our Events", "Good conversations begin here.", "Meet STF Revenue at private sessions, exhibitions and roadshows.", "assets/kl-hero-reference.webp", events),
  "news": ("News Update", "Stay close to what’s happening.", "Insights, programme guides and company news from STF Revenue.", "assets/office.webp", news),
+ "updates": ("News & Events", "Stay connected to Malaysia.", "STF Revenue news, insights and events for your Malaysia journey.", "assets/kl-hero-reference.webp", updates),
  "why": ("Why Malaysia?", "A place to live well.", "Discover the culture, connectivity and everyday possibilities of Malaysia.", "assets/kl-hero-reference.webp", why),
  "faq": ("Frequently Asked Questions", "A clearer path starts with answers.", "Practical answers about MM2H, property and application planning.", "assets/consultation.webp", faq),
  "contact": ("Contact STF Revenue", "Let’s plan your next chapter.", "Tell us about your plans for Malaysia. Our team is here to help you take the next step.", "assets/office.webp", contact),
 }
 
 for key, (title, headline, deck, image, body) in PAGES.items():
-    nav = '<a href="index.html">Home</a><a href="mm2h.html">MM2H</a><a href="pvip.html">PVIP</a><a href="about.html">About STF</a><a href="events.html">Events</a><a href="news.html">News &amp; Insights</a><a href="why-malaysia.html">Why Malaysia</a><a href="faq.html">FAQs</a>'
+    nav = '<a href="index.html">Home</a><a href="mm2h.html">MM2H</a><a href="pvip.html">PVIP</a><a href="about.html">About STF</a><a href="updates.html">News &amp; Events</a><a href="why-malaysia.html">Why Malaysia</a><a href="faq.html">FAQs</a>'
     contact_href = '#contact-form' if key == 'contact' else 'contact.html'
     html = f'''<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -157,10 +163,10 @@ for key, (title, headline, deck, image, body) in PAGES.items():
 <!-- TRACKING_END -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=menu-2"><link rel="stylesheet" href="subpages.css"></head>
+<link rel="stylesheet" href="styles.css?v=content-1"><link rel="stylesheet" href="subpages.css?v=content-1"></head>
 <body data-page="{key}">{tracking_body()}<a class="skip-link" href="#main">Skip to content</a><header class="header" id="top"><a class="brand" href="index.html" aria-label="STF Revenue home"><img class="brand-logo" src="{LOGO}" alt="STF Revenue (MM2H) Sdn Bhd"></a><nav class="nav" id="main-nav" aria-label="Main navigation">{nav}</nav><span class="language">EN</span><a class="contact-button" href="contact.html">Contact Us</a><button class="menu-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="main-nav"><span></span><span></span><span></span></button></header>
 <main id="main"><section class="inner-hero" style="--hero-image:url('{image}')"><div class="inner-hero-copy"><p class="eyebrow">STF REVENUE <span></span></p><h1>{headline}</h1><p>{deck}</p><a class="btn solid" href="{contact_href}">Book a consultation <span>→</span></a></div></section>{body}<section class="inner-cta"><img class="inner-cta-flower" src="assets/hibiscus-photo.webp" alt="" aria-hidden="true" loading="lazy" decoding="async"><div><p class="eyebrow">YOUR MALAYSIA JOURNEY <span></span></p><h2>Let’s move forward, together.</h2><p>Speak with STF Revenue about the path that fits your plans.</p></div><a class="btn light" href="{contact_href}">Contact our team <span>→</span></a></section></main>
-{FOOTER}<script src="site.js?v=menu-2"></script><script src="subpages.js"></script></body></html>'''
+{FOOTER}<script src="site.js?v=content-1"></script><script src="subpages.js"></script></body></html>'''
     (ROOT / {"why": "why-malaysia"}.get(key, key)).with_suffix(".html").write_text(html)
 
 build_site_seo()

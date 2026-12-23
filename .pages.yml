@@ -1,0 +1,42 @@
+media:
+  input: assets/uploads
+  output: /stfrevenuewebsite/assets/uploads
+
+content:
+  - name: news
+    label: News & Insights
+    type: collection
+    path: content/news
+    format: json
+    filename: '{primary}.json'
+    fields:
+      - { name: title, label: Headline, type: string, required: true }
+      - { name: summary, label: Short summary, type: text, required: true }
+      - { name: published_at, label: Publication date, type: date, required: true }
+      - { name: category, label: Category, type: string }
+      - { name: cover, label: Cover photo, type: image }
+      - { name: cover_alt, label: Photo description, type: string }
+      - { name: body, label: Article, type: rich-text, required: true }
+      - { name: source_url, label: Original source URL (optional), type: string }
+      - { name: draft, label: Keep as draft, type: boolean, default: true }
+  - name: events
+    label: Events
+    type: collection
+    path: content/events
+    format: json
+    filename: '{primary}.json'
+    fields:
+      - { name: title, label: Event title, type: string, required: true }
+      - { name: summary, label: Short summary, type: text, required: true }
+      - { name: published_at, label: Announcement date, type: date, required: true }
+      - { name: start_date, label: Event start date, type: date, required: true }
+      - { name: end_date, label: Event end date, type: date }
+      - { name: time, label: Local time, type: string }
+      - { name: venue, label: Venue, type: string }
+      - { name: city, label: City / country, type: string }
+      - { name: cover, label: Cover photo, type: image }
+      - { name: cover_alt, label: Photo description, type: string }
+      - { name: body, label: Event details, type: rich-text, required: true }
+      - { name: registration_url, label: Registration URL (optional), type: string }
+      - { name: source_url, label: Original source URL (optional), type: string }
+      - { name: draft, label: Keep as draft, type: boolean, default: true }

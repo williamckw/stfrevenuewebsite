@@ -1,16 +1,16 @@
 const pageKey = document.body.dataset.page || 'home';
+const navPrefix = /\/(?:news|events)\/[^/]+\.html$/.test(window.location.pathname) ? '../' : '';
 const siteNav = document.querySelector('.nav');
 if (siteNav) {
   const active = key => pageKey === key ? ' class="active" aria-current="page"' : '';
   siteNav.innerHTML = `
-    <a href="index.html"${active('home')}>Home</a>
-    <a href="mm2h.html"${active('mm2h')}>MM2H</a>
-    <a href="pvip.html"${active('pvip')}>PVIP</a>
-    <a href="about.html"${active('about')}>About STF</a>
-    <a href="events.html"${active('events')}>Events</a>
-    <a href="news.html"${active('news')}>News &amp; Insights</a>
-    <a href="why-malaysia.html"${active('why')}>Why Malaysia</a>
-    <a href="faq.html"${active('faq')}>FAQs</a>`;
+    <a href="${navPrefix}index.html"${active('home')}>Home</a>
+    <a href="${navPrefix}mm2h.html"${active('mm2h')}>MM2H</a>
+    <a href="${navPrefix}pvip.html"${active('pvip')}>PVIP</a>
+    <a href="${navPrefix}about.html"${active('about')}>About STF</a>
+    <a href="${navPrefix}updates.html"${active('updates')}>News &amp; Events</a>
+    <a href="${navPrefix}why-malaysia.html"${active('why')}>Why Malaysia</a>
+    <a href="${navPrefix}faq.html"${active('faq')}>FAQs</a>`;
   const siteMenuButton = document.querySelector('.menu-toggle');
   const desktopMenu = window.matchMedia('(min-width: 921px)');
   const closeMenu = () => {
@@ -62,6 +62,6 @@ document.addEventListener('click', event => {
   if (href.startsWith('tel:')) eventName = 'phone_click';
   else if (href.startsWith('mailto:')) eventName = 'email_click';
   else if (href.includes('wa.link/')) eventName = 'whatsapp_click';
-  else if (href === 'contact.html' || href.startsWith('contact.html#')) eventName = 'contact_page_click';
+  else if (href === `${navPrefix}contact.html` || href.startsWith(`${navPrefix}contact.html#`)) eventName = 'contact_page_click';
   if (eventName) window.gtag('event', eventName, { page_path: window.location.pathname });
 });
