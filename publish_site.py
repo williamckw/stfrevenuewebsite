@@ -1,4 +1,4 @@
-"""Build the public GitHub Pages artifact from source and Pages CMS content."""
+"""Build the public GitHub Pages preview from source editorial content."""
 
 from pathlib import Path
 import shutil

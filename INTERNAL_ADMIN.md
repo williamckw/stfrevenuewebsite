@@ -14,7 +14,7 @@ GitHub Pages cannot run PHP or an authenticated database application. It remains
 ## Prepare and install
 
 1. From the repository, run `python3 prepare_selfhost.py`. It creates `selfhost_bundle/public/` and `selfhost_bundle/private/` with the website, admin, templates and two existing sample entries.
-2. Upload the bundle so **only** `public/` is the web document root. Put `private/` one directory above it, as packaged. Do not upload the entire repository into the web root.
+2. Upload the bundle so **only** `public/` is the web document root. On cPanel, its contents can go in `public_html/`, with `private/` next to `public_html/`. Do not upload the entire repository into the web root.
 3. On the server, run `php private/setup.php yourusername` in a terminal. Enter a strong password when prompted. It creates the encrypted database, imports the sample entries and publishes them.
 4. Open `https://YOUR-DOMAIN/admin/` and sign in. Use **New story** or **New event**. Save as a draft, open **Preview page**, then change status to Published when ready.
 5. Point the domain to the PHP host only after the public site and admin work over HTTPS. Preserve or redirect the old WordPress URLs as described in `LAUNCH_NOTES.md`.

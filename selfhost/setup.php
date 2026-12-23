@@ -12,8 +12,11 @@ if (!is_file(STF_PRIVATE . '/key.bin')) {
     file_put_contents(STF_PRIVATE . '/key.bin', random_bytes(SODIUM_CRYPTO_SECRETBOX_KEYBYTES));
     chmod(STF_PRIVATE . '/key.bin', 0600);
 }
+chmod(STF_PRIVATE, 0700);
 @mkdir(STF_PRIVATE . '/sessions', 0700, true);
 chmod(STF_PRIVATE . '/sessions', 0700);
+@mkdir(STF_PRIVATE . '/uploads', 0700, true);
+chmod(STF_PRIVATE . '/uploads', 0700);
 $db = stf_db();
 $db->exec('CREATE TABLE IF NOT EXISTS users (username TEXT PRIMARY KEY, password_hash TEXT NOT NULL)');
 $db->exec('CREATE TABLE IF NOT EXISTS entries (kind TEXT NOT NULL, slug TEXT NOT NULL, draft INTEGER NOT NULL, payload TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY(kind,slug))');
