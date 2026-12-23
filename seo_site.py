@@ -1,0 +1,183 @@
+"""Shared search metadata and static-site publishing assets."""
+
+from html import escape
+import json
+from pathlib import Path
+import re
+from xml.etree.ElementTree import Element, SubElement, tostring
+
+ROOT = Path(__file__).parent
+BASE = "https://stfrevenue.com.my/"
+LOGO = BASE + "assets/stf-logo.webp"
+# IDs already present on the current stfrevenue.com.my site (Google Site Kit).
+# Recheck destinations in the owner's Google accounts before launch.
+GOOGLE_TAG_ID = "GT-WPTK7777"
+GOOGLE_ADS_ID = "AW-4447030903"
+GTM_ID = "GTM-M55KPXHM"
+
+# One primary search topic per page; the visible page copy must support it.
+PAGES = {
+    "home": ("", "STF Revenue | Malaysia MM2H & PVIP Residency Guidance",
+             "STF Revenue helps international clients plan Malaysia residency, MM2H, PVIP, relocation and property decisions from its Kuala Lumpur TRX office.",
+             "kl-hero-reference.webp", "Kuala Lumpur skyline at sunset"),
+    "about": ("about.html", "About STF Revenue | MM2H & PVIP Agency in Kuala Lumpur",
+              "Meet STF Revenue, a Malaysia MM2H and PVIP agency based at The Exchange 106 in Kuala Lumpur, and learn how its team supports clients.",
+              "office.webp", "STF Revenue consultation space"),
+    "mm2h": ("mm2h.html", "Malaysia My Second Home (MM2H) Support | STF Revenue",
+             "Explore Malaysia My Second Home (MM2H) application guidance, document support and relocation planning with STF Revenue in Kuala Lumpur.",
+             "malaysia-family.webp", "Family enjoying life in Malaysia"),
+    "pvip": ("pvip.html", "Malaysia Premium Visa Programme (PVIP) | STF Revenue",
+             "Learn about Malaysia's Premium Visa Programme (PVIP) and the application support available from STF Revenue's Kuala Lumpur team.",
+             "business.webp", "Business professionals in Malaysia"),
+    "events": ("events.html", "STF Revenue Events | Malaysia Residency & MM2H Sessions",
+               "Discover STF Revenue events and conversations about Malaysia residency, MM2H, PVIP and building a future in Malaysia.",
+               "kl-hero-reference.webp", "Kuala Lumpur skyline"),
+    "news": ("news.html", "Malaysia MM2H, PVIP & Relocation Insights | STF Revenue",
+             "Read STF Revenue updates and practical guides on MM2H, PVIP, living in Malaysia, property, business and relocation.",
+             "office.webp", "STF Revenue office"),
+    "why": ("why-malaysia.html", "Why Live in Malaysia? | Residency & Relocation Guide",
+            "Explore life in Malaysia, from culture and connectivity to schools, healthcare, property and residency planning with STF Revenue.",
+            "kl-hero-reference.webp", "Kuala Lumpur at sunset"),
+    "faq": ("faq.html", "MM2H & PVIP FAQs | Malaysia Residency Questions",
+            "Find practical answers to common questions about MM2H, PVIP and planning a move to Malaysia with STF Revenue.",
+            "consultation.webp", "Residency consultation"),
+    "contact": ("contact.html", "Contact STF Revenue | MM2H & PVIP Consultation in KL",
+                "Contact STF Revenue at The Exchange 106 in Kuala Lumpur to discuss MM2H, PVIP, relocation and your plans for Malaysia.",
+                "office.webp", "STF Revenue office"),
+}
+
+IMAGE_SIZES = {
+    "business.webp": (1122, 1402), "consultation.webp": (1122, 1402),
+    "hibiscus-photo.webp": (1312, 1199), "kl-hero-mobile.webp": (941, 1672),
+    "kl-hero-reference.webp": (1672, 941), "malaysia-family-mobile.webp": (941, 1672),
+    "malaysia-family.webp": (1122, 1402), "office.webp": (1672, 941),
+    "property-mobile.webp": (941, 1672), "property.webp": (1122, 1402),
+    "residency-consultation.webp": (1122, 1402),
+    "stf-logo.webp": (300, 134),
+}
+
+
+def seo_block(key):
+    path, title, description, image, image_alt = PAGES[key]
+    url = BASE + path
+    image_url = BASE + "assets/" + image
+    organization_id = BASE + "#organization"
+    website_id = BASE + "#website"
+    graph = [
+        {
+            "@type": "ProfessionalService", "@id": organization_id,
+            "name": "STF Revenue (MM2H) Sdn Bhd", "url": BASE, "logo": LOGO,
+            "telephone": "+60333412539", "email": "mm2h@stfgroup.com.my",
+            "address": {"@type": "PostalAddress",
+                        "streetAddress": "Lot #UG,3A, Level Upper Ground, Menara Exchange 106, Lingkaran TRX",
+                        "postalCode": "55188", "addressLocality": "Kuala Lumpur",
+                        "addressCountry": "MY"},
+        },
+        {"@type": "WebSite", "@id": website_id, "url": BASE,
+         "name": "STF Revenue", "publisher": {"@id": organization_id},
+         "inLanguage": "en-MY"},
+        {"@type": "WebPage", "@id": url + "#webpage", "url": url,
+         "name": title, "description": description,
+         "isPartOf": {"@id": website_id}, "about": {"@id": organization_id},
+         "inLanguage": "en-MY"},
+    ]
+    if key in ("mm2h", "pvip"):
+        service = "Malaysia My Second Home (MM2H) guidance" if key == "mm2h" else "Malaysia Premium Visa Programme (PVIP) guidance"
+        graph.append({"@type": "Service", "name": service, "url": url,
+                      "provider": {"@id": organization_id},
+                      "areaServed": {"@type": "Country", "name": "Malaysia"}})
+    data = json.dumps({"@context": "https://schema.org", "@graph": graph},
+                      ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+    e = lambda value: escape(value, quote=True)
+    return "\n".join([
+        '<meta name="theme-color" content="#930d24">',
+        f"<title>{e(title)}</title>",
+        f'<meta name="description" content="{e(description)}">',
+        '<meta name="robots" content="index,follow,max-image-preview:large">',
+        '<link rel="icon" type="image/webp" href="assets/favicon-32.webp" sizes="32x32">',
+        '<link rel="icon" type="image/webp" href="assets/favicon-192.webp" sizes="192x192">',
+        f'<link rel="canonical" href="{e(url)}">',
+        '<meta property="og:type" content="website">',
+        '<meta property="og:site_name" content="STF Revenue">',
+        '<meta property="og:locale" content="en_MY">',
+        f'<meta property="og:url" content="{e(url)}">',
+        f'<meta property="og:title" content="{e(title)}">',
+        f'<meta property="og:description" content="{e(description)}">',
+        f'<meta property="og:image" content="{e(image_url)}">',
+        f'<meta property="og:image:alt" content="{e(image_alt)}">',
+        '<meta name="twitter:card" content="summary_large_image">',
+        f'<meta name="twitter:title" content="{e(title)}">',
+        f'<meta name="twitter:description" content="{e(description)}">',
+        f'<meta name="twitter:image" content="{e(image_url)}">',
+        f'<script type="application/ld+json">{data}</script>',
+    ])
+
+
+def tracking_head():
+    return f'''<script async src="https://www.googletagmanager.com/gtag/js?id={GOOGLE_TAG_ID}"></script>
+<script>
+window.dataLayer = window.dataLayer || [];
+function gtag(){{dataLayer.push(arguments);}}
+gtag('js', new Date());
+gtag('config', '{GOOGLE_TAG_ID}');
+gtag('config', '{GOOGLE_ADS_ID}');
+</script>
+<script>(function(w,d,s,l,i){{w[l]=w[l]||[];w[l].push({{'gtm.start':new Date().getTime(),event:'gtm.js'}});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);}})(window,document,'script','dataLayer','{GTM_ID}');</script>'''
+
+
+def tracking_body():
+    return f'<noscript><iframe src="https://www.googletagmanager.com/ns.html?id={GTM_ID}" height="0" width="0" style="display:none;visibility:hidden" title=""></iframe></noscript>'
+
+
+def refresh_home():
+    page = ROOT / "index.html"
+    source = page.read_text()
+    start_marker, end_marker = "<!-- SEO_START -->", "<!-- SEO_END -->"
+    start = source.index(start_marker) + len(start_marker)
+    end = source.index(end_marker, start)
+    source = source[:start] + "\n  " + seo_block("home").replace("\n", "\n  ") + "\n  " + source[end:]
+    start = source.index("<!-- TRACKING_START -->") + len("<!-- TRACKING_START -->")
+    end = source.index("<!-- TRACKING_END -->", start)
+    source = source[:start] + "\n  " + tracking_head().replace("\n", "\n  ") + "\n  " + source[end:]
+    page.write_text(source)
+
+
+def add_image_dimensions():
+    def update_tag(match):
+        tag = match.group(0)
+        source = re.search(r'\bsrc="([^"]+)"', tag)
+        if not source:
+            return tag
+        url = source.group(1)
+        if url.startswith("assets/"):
+            dims = IMAGE_SIZES.get(url.removeprefix("assets/"))
+        else:
+            dims = None
+        if dims is None:
+            return tag
+        tag = re.sub(r'\s(?:width|height)="\d+"', '', tag)
+        return tag[:-1] + f' width="{dims[0]}" height="{dims[1]}">'
+
+    for page in ROOT.glob("*.html"):
+        source = page.read_text()
+        updated = re.sub(r"<img\b[^>]*>", update_tag, source)
+        if updated != source:
+            page.write_text(updated)
+
+
+def write_crawl_files():
+    root = Element("urlset", xmlns="http://www.sitemaps.org/schemas/sitemap/0.9")
+    for path, *_ in PAGES.values():
+        SubElement(SubElement(root, "url"), "loc").text = BASE + path
+    (ROOT / "sitemap.xml").write_bytes(b'<?xml version="1.0" encoding="UTF-8"?>\n' + tostring(root, encoding="utf-8") + b"\n")
+    (ROOT / "robots.txt").write_text("User-agent: *\nAllow: /\n\nSitemap: " + BASE + "sitemap.xml\n")
+
+
+def build_site_seo():
+    refresh_home()
+    add_image_dimensions()
+    write_crawl_files()
+
+
+if __name__ == "__main__":
+    build_site_seo()

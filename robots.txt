@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://stfrevenue.com.my/sitemap.xml
