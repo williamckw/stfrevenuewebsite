@@ -1,12 +1,13 @@
 """Create a self-hosted PHP deployment bundle with a private admin directory."""
 
 from pathlib import Path
+import os
 import shutil
 import subprocess
 import sys
 
 ROOT = Path(__file__).parent
-BUNDLE = ROOT / "selfhost_bundle"
+BUNDLE = Path(os.environ.get("STF_BUNDLE_OUTPUT", ROOT / "selfhost_bundle")).resolve()
 
 
 def main():

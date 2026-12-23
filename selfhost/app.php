@@ -245,7 +245,7 @@ function stf_detail(array $item, array $related = [], bool $preview = false): st
     $source = substr($source, 0, $start) . $main . substr($source, $end + strlen('</main>'));
     if ($preview) {
         $source = str_replace('<meta name="robots" content="index,follow,max-image-preview:large">', '<meta name="robots" content="noindex,nofollow">', $source);
-        $source = str_replace('<main id="main" class="post-main">', '<main id="main" class="post-main"><div class="preview-banner">Private preview — only you can see this draft.</div>', $source);
+        $source = str_replace('<main id="main" class="post-main">', '<main id="main" class="post-main"><div class="preview-banner">Private preview · Visible to signed-in staff only</div>', $source);
         $source = preg_replace_callback('/src="\.\.\/assets\/uploads\/(editor-[a-f0-9]{24}\.webp)"/',
             fn($m) => 'src="/admin/?action=image&amp;name=' . $m[1] . '"', $source);
     }
@@ -366,7 +366,7 @@ function stf_start_session(): void {
     header('Referrer-Policy: same-origin');
     if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') { header('Strict-Transport-Security: max-age=31536000'); }
     header('Cache-Control: no-store, private');
-    header("Content-Security-Policy: default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; form-action 'self'; base-uri 'self'; frame-ancestors 'none'");
+    header("Content-Security-Policy: default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; form-action 'self'; base-uri 'self'; frame-ancestors 'none'");
     ini_set('session.use_strict_mode', '1');
     ini_set('session.use_only_cookies', '1');
     ini_set('session.save_path', STF_PRIVATE . '/sessions');
@@ -593,6 +593,9 @@ function run_admin(): void {
         $related = array_values(array_filter(stf_entries($kind, true), fn($x) => $x['slug'] !== $slug));
         $page = stf_detail($item, $related, true);
         $page = str_replace('<head>', '<head><base href="/">', $page);
+        $previewPath = '/admin/?action=preview&amp;kind=' . $kind . '&amp;slug=' . $slug;
+        $page = str_replace('href="#main"', 'href="' . $previewPath . '#main"', $page);
+        $page = str_replace('href="#top"', 'href="' . $previewPath . '#top"', $page);
         $page = preg_replace('/<!-- TRACKING_START -->.*?<!-- TRACKING_END -->/s', '', $page);
         $page = preg_replace('/<noscript><iframe.*?<\/iframe><\/noscript>/s', '', $page);
         header('Content-Type: text/html; charset=utf-8'); echo $page; return;

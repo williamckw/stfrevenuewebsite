@@ -133,6 +133,7 @@
 .update-choice strong { display: inline-block; margin-top: 20px; color: var(--red); font-size: 15px; }
 .cms-card small { color: #75696a; font-size: 12px; margin-top: 12px; }
 .post-main { background: #fffdfb; }
+.preview-banner { padding: 12px 20px; background: #8f1228; color: #fff; text-align: center; font: 700 13px/1.4 var(--sans); letter-spacing: .04em; }
 .post-hero { padding: clamp(80px, 9vw, 130px) 6% 70px; background: linear-gradient(145deg,#fffaf5,#f6ece8); }
 .post-hero-wrap { max-width: 1050px; margin: auto; }
 .post-back { display: inline-block; color: var(--red); font-weight: 700; font-size: 14px; margin-bottom: 50px; }
