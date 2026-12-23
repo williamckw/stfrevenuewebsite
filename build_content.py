@@ -151,6 +151,9 @@ def detail(item, related):
     hero_start = template.index('<main id="main">')
     hero_end = template.index('</main>', hero_start) + len('</main>')
     category = "Events" if kind == "events" else (item.get("category") or "News")
+    layout = item.get("cover_layout", "wide")
+    if layout not in {"poster", "square", "wide"}:
+        layout = "wide"
     facts = [pretty_day(item["published_at"])]
     if kind == "events" and item.get("start_date"):
         dates = pretty_day(item["start_date"])
@@ -160,6 +163,20 @@ def detail(item, related):
     elif kind == "events":
         facts = ["Published " + pretty_day(item["published_at"])]
     facts_html = "".join(f'<span>{h(fact)}</span>' for fact in facts)
+    detail_rows = []
+    if kind == "events":
+        if item.get("start_date"):
+            dates = pretty_day(item["start_date"])
+            if item.get("end_date") and item["end_date"] != item["start_date"]:
+                dates += " – " + pretty_day(item["end_date"])
+            detail_rows.append(("Date", dates))
+        detail_rows.extend((label, str(item[key])) for key, label in (("time", "Time"), ("venue", "Venue"), ("city", "Location")) if item.get(key))
+    else:
+        detail_rows.append(("Published", pretty_day(item["published_at"])))
+    details_html = "".join(f'<div><dt>{h(label)}</dt><dd>{h(value)}</dd></div>' for label, value in detail_rows)
+    feature_side = (f'<aside class="post-feature-details"><p class="post-kicker">{("EVENT DETAILS" if kind == "events" else "STORY DETAILS")}</p>'
+                    f'<h2>{("At a glance" if kind == "events" else "From STF Revenue")}</h2><dl>{details_html}</dl>'
+                    '<a href="../contact.html">Speak with our team <span aria-hidden="true">↗</span></a></aside>') if layout == "poster" else ""
     source = safe_url(item.get("source_url"))
     registration = safe_url(item.get("registration_url"))
     actions = ''
@@ -173,12 +190,18 @@ def detail(item, related):
         gallery += f'<figure><img src="{h(local_image(photo.get("path"), 1))}" alt="{h(photo.get("alt"))}" loading="lazy">{caption}</figure>'
     if gallery:
         gallery = f'<div class="post-gallery">{gallery}</div>'
+    cover_url = h(local_image(item.get("cover"), 1))
+    cover_image = f'<img src="{cover_url}" alt="{h(item.get("cover_alt"))}" decoding="async">'
+    if layout == "poster":
+        cover_image = (f'<a href="{cover_url}" target="_blank" rel="noopener noreferrer" aria-label="Open full poster image">{cover_image}</a>'
+                       f'<figcaption>Poster shown in full · <a href="{cover_url}" target="_blank" rel="noopener noreferrer">Open full-size image ↗</a></figcaption>')
     related_html = ''.join(card(other, 1) for other in related[:2])
     content = f'''<main id="main" class="post-main"><section class="post-hero"><div class="post-hero-wrap">
-<a class="post-back" href="../{kind}.html">← All {kind}</a><p class="eyebrow red">{h(category.upper())}<span></span></p>
-<h1>{h(item["title"])}</h1><p class="post-deck">{h(item["summary"])}</p><div class="post-facts">{facts_html}</div></div></section>
-<div class="post-cover"><img src="{h(local_image(item.get("cover"), 1))}" alt="{h(item.get("cover_alt"))}"></div>
-<article class="post-content">{markdown(item["body"])}{gallery}<div class="post-actions">{actions}</div></article>
+<a class="post-back" href="../updates.html?type={kind}">← News &amp; Events</a><div class="post-header-meta"><p class="post-kicker">{h(category.upper())}</p><span>Published {pretty_day(item["published_at"])}</span></div>
+<h1>{h(item["title"])}</h1><p class="post-deck">{h(item["summary"])}</p>{('<div class="post-facts">' + facts_html + '</div>') if kind == "events" and layout != "poster" else ''}</div></section>
+<div class="post-feature post-feature--{layout}"><figure class="post-cover">{cover_image}</figure>{feature_side}</div>
+<div class="post-reading"><div class="post-reading-label"><span>{'EVENT OVERVIEW' if kind == 'events' else 'THE STORY'}</span><span>STF REVENUE</span></div>
+<article class="post-content">{markdown(item["body"])}{gallery}<div class="post-actions">{actions}</div></article></div>
 <section class="inner-section tinted post-related"><div class="inner-wrap"><p class="eyebrow red">KEEP EXPLORING <span></span></p><h2>More from STF Revenue</h2>
 <div class="archive-grid">{related_html}</div><a class="inner-link" href="../updates.html">All news &amp; events <span>→</span></a></div></section></main>'''
     return template[:hero_start] + content + template[hero_end:]

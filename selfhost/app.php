@@ -213,6 +213,7 @@ function stf_detail(array $item, array $related = [], bool $preview = false): st
     $source = preg_replace_callback('/(href|src)="(?!https?:|mailto:|tel:|#|\/)([^"]+)"/',
         fn($m) => $m[1] . '="../' . $m[2] . '"', $source);
     $source = str_replace('data-page="' . $kind . '"', 'data-page="updates"', $source);
+    $layout = in_array($item['cover_layout'] ?? '', ['poster', 'square', 'wide'], true) ? $item['cover_layout'] : 'wide';
     $facts = [];
     if ($kind === 'events' && !empty($item['start_date'])) {
         $dates = stf_date($item['start_date']);
@@ -223,6 +224,21 @@ function stf_detail(array $item, array $related = [], bool $preview = false): st
         $facts[] = 'Published ' . stf_date($item['published_at']);
     } else { $facts[] = stf_date($item['published_at']); }
     $factHtml = implode('', array_map(fn($x) => '<span>' . stf_h($x) . '</span>', $facts));
+    $detailRows = [];
+    if ($kind === 'events') {
+        if (!empty($item['start_date'])) {
+            $dates = stf_date($item['start_date']);
+            if (!empty($item['end_date']) && $item['end_date'] !== $item['start_date']) { $dates .= ' – ' . stf_date($item['end_date']); }
+            $detailRows[] = ['Date', $dates];
+        }
+        foreach (['time' => 'Time', 'venue' => 'Venue', 'city' => 'Location'] as $field => $label) {
+            if (!empty($item[$field])) { $detailRows[] = [$label, $item[$field]]; }
+        }
+    } else { $detailRows[] = ['Published', stf_date($item['published_at'])]; }
+    $detailsHtml = implode('', array_map(fn($row) => '<div><dt>' . stf_h($row[0]) . '</dt><dd>' . stf_h($row[1]) . '</dd></div>', $detailRows));
+    $featureSide = $layout === 'poster'
+        ? '<aside class="post-feature-details"><p class="post-kicker">' . ($kind === 'events' ? 'EVENT DETAILS' : 'STORY DETAILS') . '</p><h2>' . ($kind === 'events' ? 'At a glance' : 'From STF Revenue') . '</h2><dl>' . $detailsHtml . '</dl><a href="../contact.html">Speak with our team <span aria-hidden="true">↗</span></a></aside>'
+        : '';
     $category = $kind === 'events' ? 'EVENTS' : strtoupper($item['category'] ?? 'NEWS');
     $gallery = '';
     foreach ($item['gallery'] ?? [] as $photo) {
@@ -234,12 +250,19 @@ function stf_detail(array $item, array $related = [], bool $preview = false): st
     $actions = '';
     if ($url = stf_url($item['registration_url'] ?? '')) { $actions .= '<a class="btn solid" href="' . stf_h($url) . '" rel="noopener noreferrer">Event registration ↗</a>'; }
     if ($url = stf_url($item['source_url'] ?? '')) { $actions .= '<a class="post-source" href="' . stf_h($url) . '" rel="noopener noreferrer">View original announcement ↗</a>'; }
+    $coverUrl = stf_h(stf_image($item['cover'] ?? '', 1));
+    $coverImage = '<img src="' . $coverUrl . '" alt="' . stf_h($item['cover_alt'] ?? '') . '" decoding="async">';
+    if ($layout === 'poster') {
+        $coverImage = '<a href="' . $coverUrl . '" target="_blank" rel="noopener noreferrer" aria-label="Open full poster image">' . $coverImage . '</a>' .
+            '<figcaption>Poster shown in full · <a href="' . $coverUrl . '" target="_blank" rel="noopener noreferrer">Open full-size image ↗</a></figcaption>';
+    }
     $relatedHtml = implode('', array_map(fn($x) => stf_card($x, 1), array_slice($related, 0, 2)));
     $main = '<main id="main" class="post-main"><section class="post-hero"><div class="post-hero-wrap">' .
-        '<a class="post-back" href="../' . $kind . '.html">← All ' . $kind . '</a><p class="eyebrow red">' . stf_h($category) . '<span></span></p>' .
-        '<h1>' . stf_h($item['title']) . '</h1><p class="post-deck">' . stf_h($item['summary']) . '</p><div class="post-facts">' . $factHtml . '</div></div></section>' .
-        '<div class="post-cover"><img src="' . stf_h(stf_image($item['cover'] ?? '', 1)) . '" alt="' . stf_h($item['cover_alt'] ?? '') . '"></div>' .
-        '<article class="post-content">' . stf_markdown($item['body']) . $gallery . '<div class="post-actions">' . $actions . '</div></article>' .
+        '<a class="post-back" href="../updates.html?type=' . $kind . '">← News &amp; Events</a><div class="post-header-meta"><p class="post-kicker">' . stf_h($category) . '</p><span>Published ' . stf_h(stf_date($item['published_at'])) . '</span></div>' .
+        '<h1>' . stf_h($item['title']) . '</h1><p class="post-deck">' . stf_h($item['summary']) . '</p>' . ($kind === 'events' && $layout !== 'poster' ? '<div class="post-facts">' . $factHtml . '</div>' : '') . '</div></section>' .
+        '<div class="post-feature post-feature--' . $layout . '"><figure class="post-cover">' . $coverImage . '</figure>' . $featureSide . '</div>' .
+        '<div class="post-reading"><div class="post-reading-label"><span>' . ($kind === 'events' ? 'EVENT OVERVIEW' : 'THE STORY') . '</span><span>STF REVENUE</span></div>' .
+        '<article class="post-content">' . stf_markdown($item['body']) . $gallery . '<div class="post-actions">' . $actions . '</div></article></div>' .
         '<section class="inner-section tinted post-related"><div class="inner-wrap"><p class="eyebrow red">KEEP EXPLORING <span></span></p><h2>More from STF Revenue</h2>' .
         '<div class="archive-grid">' . $relatedHtml . '</div><a class="inner-link" href="../updates.html">All news &amp; events <span>→</span></a></div></section></main>';
     $start = strpos($source, '<main id="main">');
@@ -249,8 +272,8 @@ function stf_detail(array $item, array $related = [], bool $preview = false): st
     if ($preview) {
         $source = str_replace('<meta name="robots" content="index,follow,max-image-preview:large">', '<meta name="robots" content="noindex,nofollow">', $source);
         $source = str_replace('<main id="main" class="post-main">', '<main id="main" class="post-main"><div class="preview-banner">Private preview · Visible to signed-in staff only</div>', $source);
-        $source = preg_replace_callback('/src="\.\.\/assets\/uploads\/(editor-[a-f0-9]{24}\.webp)"/',
-            fn($m) => 'src="/admin/?action=image&amp;name=' . $m[1] . '"', $source);
+        $source = preg_replace_callback('/(src|href)="\.\.\/assets\/uploads\/(editor-[a-f0-9]{24}\.webp)"/',
+            fn($m) => $m[1] . '="/admin/?action=image&amp;name=' . $m[2] . '"', $source);
     }
     return $source;
 }
@@ -450,6 +473,14 @@ function stf_save_form(): array {
     $cover = stf_upload($_FILES['cover_file'] ?? []);
     if ($cover) { $data['cover'] = $cover; }
     if (!empty($data['cover']) && $data['cover_alt'] === '') { throw new InvalidArgumentException('Add a description for the cover photo.'); }
+    $layout = stf_field('cover_layout', 10);
+    if (!in_array($layout, ['auto', 'wide', 'square', 'poster'], true)) { throw new InvalidArgumentException('Choose a valid cover presentation.'); }
+    if ($layout === 'auto') {
+        $info = $cover && is_uploaded_file($_FILES['cover_file']['tmp_name'] ?? '') ? getimagesize($_FILES['cover_file']['tmp_name']) : false;
+        $ratio = $info ? $info[0] / $info[1] : 0;
+        $layout = $info ? ($ratio < .9 ? 'poster' : ($ratio < 1.18 ? 'square' : 'wide')) : ($existing['cover_layout'] ?? 'wide');
+    }
+    $data['cover_layout'] = $layout;
     $gallery = [];
     foreach ($existing['gallery'] ?? [] as $i => $photo) {
         if (!empty($_POST['gallery_remove'][$i])) { continue; }
@@ -537,6 +568,12 @@ function stf_edit_page(string $kind, string $slug = '', ?string $error = null): 
     if (!empty($item['cover'])) { $form .= '<div class="photo"><img src="' . stf_h(stf_admin_image_url($item['cover'])) . '" alt=""><span class="muted">Current cover photo</span></div>'; }
     $form .= '<label class="field">Cover photo<input type="file" name="cover_file" accept="image/jpeg,image/png,image/webp"><small>JPEG, PNG or WebP; up to 8 MB. Images are converted to WebP.</small></label>' .
         stf_input('Cover photo description', 'cover_alt', $item['cover_alt'] ?? '', 'text', 'Describe the visible photo for accessibility.');
+    $currentLayout = $item['cover_layout'] ?? 'auto';
+    $form .= '<label class="field">Cover presentation<select name="cover_layout">';
+    foreach (['auto' => 'Automatic from photo shape', 'wide' => 'Wide photo', 'square' => 'Square artwork', 'poster' => 'Portrait poster'] as $value => $label) {
+        $form .= '<option value="' . $value . '"' . ($currentLayout === $value ? ' selected' : '') . '>' . $label . '</option>';
+    }
+    $form .= '</select><small>Portrait posters show the full artwork with event details beside it on large screens.</small></label>';
     foreach ($item['gallery'] ?? [] as $i => $photo) {
         $form .= '<div class="photo"><img src="' . stf_h(stf_admin_image_url($photo['path'] ?? '')) . '" alt=""><div class="photo-fields">' .
             stf_input('Photo description', 'gallery_alt[' . $i . ']', $photo['alt'] ?? '') .

@@ -25,6 +25,8 @@ Do not run `prepare_selfhost.py` over an initialized bundle: it refuses to overw
 
 Each entry has a headline, short summary, publication date, body, cover image and accessible image description. News has a category. Events can add dates, time, venue, location and registration link; a date may be left blank when the original announcement does not specify one. Both support up to 20 gallery photos with descriptions/captions and an optional source link. Uploaded images are validated and converted to WebP. The same fields generate the archive card, detail page, search metadata and sitemap entry. A draft is absent from the public pages and sitemap; its preview requires a staff session.
 
+The **Cover presentation** setting keeps portrait posters fully visible in a framed layout. Choose Automatic for new uploads, or select Wide photo, Square artwork, or Portrait poster when you want to control the layout. Gallery images also display without cropping.
+
 The body editor accepts paragraphs, `##` headings, `-` list items, `**bold**`, `*italics*`, and `[link text](https://example.com)`. HTML entered into the body is escaped.
 
 ## Security model
