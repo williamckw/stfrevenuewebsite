@@ -162,7 +162,7 @@ function stf_card(array $item, int $depth = 0): string {
     $kind = $item['kind']; $url = str_repeat('../', $depth) . $kind . '/' . $item['slug'] . '.html';
     $label = $kind === 'events' ? 'EVENT' : ($item['category'] ?? 'NEWS');
     $action = $kind === 'events' ? 'View event' : 'Read story';
-    return '<a class="archive-card cms-card" href="' . stf_h($url) . '"><img src="' . stf_h(stf_image($item['cover'] ?? '', $depth)) . '" alt="' . stf_h($item['cover_alt'] ?? '') . '" loading="lazy"><div><span>' . stf_h($label) . '</span><h3>' . stf_h($item['title']) . '</h3><p>' . stf_h($item['summary']) . '</p><small>' . stf_h(stf_date($item['published_at'])) . '</small><b>' . $action . ' ↗</b></div></a>';
+    return '<a class="archive-card cms-card" data-content-type="' . $kind . '" href="' . stf_h($url) . '"><img src="' . stf_h(stf_image($item['cover'] ?? '', $depth)) . '" alt="' . stf_h($item['cover_alt'] ?? '') . '" loading="lazy"><div><span>' . stf_h($label) . '</span><h3>' . stf_h($item['title']) . '</h3><p>' . stf_h($item['summary']) . '</p><small>' . stf_h(stf_date($item['published_at'])) . '</small><b>' . $action . ' ↗</b></div></a>';
 }
 
 function stf_write(string $path, string $contents): void {
@@ -272,6 +272,7 @@ function stf_publish(): void {
             if ($encrypted === false) { throw new RuntimeException('Missing private image: ' . $name); }
             stf_write($publicUploads . '/' . $name, stf_decrypt_bytes($encrypted));
         }
+        $legacyCards = [];
         foreach (['news', 'events'] as $kind) {
             $items = array_values(array_filter($all, fn($x) => $x['kind'] === $kind));
             $archive = file_get_contents(STF_PRIVATE . '/templates/' . $kind . '.html');
@@ -282,6 +283,10 @@ function stf_publish(): void {
                     $pattern = '/<a class="archive-card" href="' . preg_quote(stf_h($old), '/') . '">.*?<\/a>/s';
                     $archive = preg_replace($pattern, '', $archive);
                 }
+            }
+            preg_match_all('/<a class="archive-card" href="[^"]+">.*?<\/a>/s', $archive, $matches);
+            foreach ($matches[0] as $html) {
+                $legacyCards[] = str_replace('class="archive-card"', 'class="archive-card" data-content-type="' . $kind . '"', $html);
             }
             $cards = implode('', array_map('stf_card', $items));
             $archive = str_replace('<!-- CMS_' . strtoupper($kind) . ' -->', $cards, $archive);
@@ -297,8 +302,8 @@ function stf_publish(): void {
         }
         $hub = file_get_contents(STF_PRIVATE . '/templates/updates.html');
         if ($hub === false) { throw new RuntimeException('Updates template missing.'); }
-        $cards = implode('', array_map('stf_card', array_slice($all, 0, 4)));
-        stf_write(STF_PUBLIC . '/updates.html', str_replace('<!-- CMS_LATEST -->', $cards, $hub));
+        $cards = implode('', array_map('stf_card', $all)) . implode('', $legacyCards);
+        stf_write(STF_PUBLIC . '/updates.html', str_replace('<!-- CMS_ALL_POSTS -->', $cards, $hub));
         $xml = new DOMDocument();
         $xml->load(STF_PRIVATE . '/templates/sitemap.xml');
         $root = $xml->documentElement;
@@ -483,7 +488,7 @@ function stf_save_form(): array {
 function stf_layout(string $title, string $body, bool $signedIn = true): void {
     $nav = $signedIn ? '<nav><a href="/admin/">Dashboard</a><a href="/admin/?action=edit&kind=news">New story</a><a href="/admin/?action=edit&kind=events">New event</a><a href="/updates.html" target="_blank" rel="noopener">View website ↗</a><form method="post" action="/admin/"><input type="hidden" name="action" value="logout">' . stf_csrf() . '<button class="text-button">Log out</button></form></nav>' : '';
     echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>' . stf_h($title) . ' | STF Revenue Admin</title><style>
-    :root{--red:#8f1228;--ink:#281b1e;--line:#e8d9d6;--bg:#faf6f3}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}a{color:var(--red);text-decoration:none}a:hover{text-decoration:underline}header{background:#fff;border-bottom:1px solid var(--line);padding:18px clamp(20px,4vw,60px);display:flex;align-items:center;justify-content:space-between;gap:30px;flex-wrap:wrap}header img{width:145px;height:auto}nav{display:flex;align-items:center;gap:22px;flex-wrap:wrap;font-size:14px;font-weight:600}nav form{margin:0}.text-button{background:none;border:0;color:var(--red);font:inherit;cursor:pointer}main{max-width:1160px;margin:55px auto 100px;padding:0 24px}h1,h2{font-family:Georgia,serif;line-height:1.07;letter-spacing:-.025em}h1{font-size:clamp(43px,5vw,65px);margin:0 0 14px}h2{font-size:30px}.lede{color:#6e5b5f;max-width:700px;margin:0 0 36px}.panel{background:#fff;border:1px solid var(--line);border-radius:22px;padding:clamp(24px,3vw,42px);box-shadow:0 15px 35px #32141b0b;margin-bottom:25px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}.row{display:grid;grid-template-columns:1fr auto;gap:20px;align-items:center;border-top:1px solid var(--line);padding:22px 0}.row h3{margin:0 0 5px;font:600 25px/1.18 Georgia,serif}.row p{margin:0;color:#6e5b5f;font-size:14px}.pill{display:inline-block;background:#f7e9e9;color:var(--red);border-radius:99px;padding:5px 11px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}.pill.draft{background:#f1eeeb;color:#6e5b5f}.button{display:inline-block;border:0;background:var(--red);color:#fff;padding:12px 21px;border-radius:99px;font:600 14px system-ui;cursor:pointer;white-space:nowrap}.button:hover{background:#68101e;text-decoration:none}.button.secondary{background:#fff;color:var(--red);border:1px solid var(--red)}.actions{display:flex;gap:10px;flex-wrap:wrap;margin:25px 0}.field{display:block;margin-bottom:21px;font-size:14px;font-weight:700}.field input,.field textarea,.field select{display:block;margin-top:8px;width:100%;padding:13px 14px;border:1px solid #d6c6c3;border-radius:9px;background:#fffdfa;color:var(--ink);font:16px/1.5 system-ui}.field textarea{min-height:115px;resize:vertical}.field textarea.body{min-height:340px}.field small{display:block;color:#806d70;font-weight:400;margin-top:6px}.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 22px}.notice{padding:15px 18px;border-radius:10px;background:#f5e8dd;color:#6a342a;margin-bottom:24px}.notice.error{background:#ffe8e8;color:#8e1026}.photo{display:flex;gap:18px;align-items:center;padding:15px 0;border-top:1px solid var(--line)}.photo img{width:135px;height:90px;object-fit:cover;border-radius:8px}.photo-fields{flex:1}.muted{color:#74666a}.login{max-width:520px;margin:10vh auto}.login h1{font-size:50px}.preview-banner{position:sticky;top:0;z-index:50;background:#8f1228;color:#fff;text-align:center;padding:12px;font:700 14px system-ui}@media(max-width:700px){main{margin:35px auto 70px}.grid,.form-grid{grid-template-columns:1fr}.row{grid-template-columns:1fr}.photo{align-items:flex-start;flex-direction:column}.photo img{width:100%;height:180px}}
+    :root{--red:#8f1228;--ink:#281b1e;--line:#e8d9d6;--bg:#faf6f3}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}a{color:var(--red);text-decoration:none}a:hover{text-decoration:underline}header{background:#fff;border-bottom:1px solid var(--line);padding:18px clamp(20px,4vw,60px);display:flex;align-items:center;justify-content:space-between;gap:30px;flex-wrap:wrap}header img{width:145px;height:auto}nav{display:flex;align-items:center;gap:22px;flex-wrap:wrap;font-size:14px;font-weight:600}nav form{margin:0}.text-button{background:none;border:0;color:var(--red);font:inherit;cursor:pointer}main{max-width:1160px;margin:55px auto 100px;padding:0 24px}h1,h2{font-family:Georgia,serif;line-height:1.07;letter-spacing:-.025em}h1{font-size:clamp(43px,5vw,65px);margin:0 0 14px}h2{font-size:30px}.lede{color:#6e5b5f;max-width:700px;margin:0 0 36px}.panel{background:#fff;border:1px solid var(--line);border-radius:22px;padding:clamp(24px,3vw,42px);box-shadow:0 15px 35px #32141b0b;margin-bottom:25px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}.row{display:grid;grid-template-columns:1fr auto;gap:20px;align-items:center;border-top:1px solid var(--line);padding:22px 0}.row h3{margin:0 0 5px;font:600 25px/1.18 Georgia,serif}.row p{margin:0;color:#6e5b5f;font-size:14px}.pill{display:inline-block;background:#f7e9e9;color:var(--red);border-radius:99px;padding:5px 11px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}.pill.draft{background:#f1eeeb;color:#6e5b5f}.button{display:inline-block;border:0;background:var(--red);color:#fff;padding:12px 21px;border-radius:99px;font:600 14px system-ui;cursor:pointer;white-space:nowrap}.button:hover{background:#68101e;text-decoration:none}.button.secondary{background:#fff;color:var(--red);border:1px solid var(--red)}.actions{display:flex;gap:10px;flex-wrap:wrap;margin:25px 0}.admin-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 24px;padding:5px;background:#f4e9e6;border-radius:999px;width:max-content;max-width:100%}.admin-tabs a{padding:9px 19px;border-radius:999px;font-size:14px;font-weight:700;white-space:nowrap}.admin-tabs a.active{background:var(--red);color:#fff;box-shadow:0 5px 15px #5e112124}.field{display:block;margin-bottom:21px;font-size:14px;font-weight:700}.field input,.field textarea,.field select{display:block;margin-top:8px;width:100%;padding:13px 14px;border:1px solid #d6c6c3;border-radius:9px;background:#fffdfa;color:var(--ink);font:16px/1.5 system-ui}.field textarea{min-height:115px;resize:vertical}.field textarea.body{min-height:340px}.field small{display:block;color:#806d70;font-weight:400;margin-top:6px}.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 22px}.notice{padding:15px 18px;border-radius:10px;background:#f5e8dd;color:#6a342a;margin-bottom:24px}.notice.error{background:#ffe8e8;color:#8e1026}.photo{display:flex;gap:18px;align-items:center;padding:15px 0;border-top:1px solid var(--line)}.photo img{width:135px;height:90px;object-fit:cover;border-radius:8px}.photo-fields{flex:1}.muted{color:#74666a}.login{max-width:520px;margin:10vh auto}.login h1{font-size:50px}.preview-banner{position:sticky;top:0;z-index:50;background:#8f1228;color:#fff;text-align:center;padding:12px;font:700 14px system-ui}@media(max-width:700px){main{margin:35px auto 70px}.grid,.form-grid{grid-template-columns:1fr}.row{grid-template-columns:1fr}.photo{align-items:flex-start;flex-direction:column}.photo img{width:100%;height:180px}}
     </style></head><body><header><a href="/admin/"><img src="/assets/stf-logo.webp" alt="STF Revenue"></a>' . $nav . '</header><main>' . $body . '</main></body></html>';
 }
 
@@ -494,22 +499,22 @@ function stf_login_page(?string $error = null): void {
         '<label class="field">Username<input name="username" autocomplete="username" required></label><label class="field">Password<input type="password" name="password" autocomplete="current-password" required></label><button class="button" type="submit">Sign in →</button></form></div>', false);
 }
 
-function stf_dashboard(): void {
+function stf_dashboard(string $kind = 'news'): void {
+    if (!in_array($kind, ['news', 'events'], true)) { http_response_code(404); exit('Content section not found.'); }
     $flash = $_SESSION['flash'] ?? ''; unset($_SESSION['flash']);
     $notice = $flash ? '<div class="notice">' . stf_h($flash) . '</div>' : '';
-    $sections = '';
-    foreach (['news' => 'News & Insights', 'events' => 'Events'] as $kind => $label) {
-        $rows = '';
-        foreach (stf_entries($kind) as $item) {
-            $draft = !empty($item['draft']);
-            $edit = '/admin/?action=edit&kind=' . $kind . '&slug=' . rawurlencode($item['slug']);
-            $preview = '/admin/?action=preview&kind=' . $kind . '&slug=' . rawurlencode($item['slug']);
-            $rows .= '<div class="row"><div><span class="pill' . ($draft ? ' draft' : '') . '">' . ($draft ? 'Draft' : 'Published') . '</span><h3>' . stf_h($item['title']) . '</h3><p>' . stf_h(stf_date($item['published_at'] ?? '')) . ' · ' . stf_h($item['summary'] ?? '') . '</p></div><div class="actions"><a class="button secondary" href="' . stf_h($preview) . '" target="_blank" rel="noopener">Preview</a><a class="button" href="' . stf_h($edit) . '">Edit</a></div></div>';
-        }
-        if ($rows === '') { $rows = '<p class="muted">No entries yet.</p>'; }
-        $sections .= '<section class="panel"><h2>' . $label . '</h2>' . $rows . '</section>';
+    $label = $kind === 'news' ? 'News & Insights' : 'Events';
+    $rows = '';
+    foreach (stf_entries($kind) as $item) {
+        $draft = !empty($item['draft']);
+        $edit = '/admin/?action=edit&kind=' . $kind . '&slug=' . rawurlencode($item['slug']);
+        $preview = '/admin/?action=preview&kind=' . $kind . '&slug=' . rawurlencode($item['slug']);
+        $rows .= '<div class="row"><div><span class="pill' . ($draft ? ' draft' : '') . '">' . ($draft ? 'Draft' : 'Published') . '</span><h3>' . stf_h($item['title']) . '</h3><p>' . stf_h(stf_date($item['published_at'] ?? '')) . ' · ' . stf_h($item['summary'] ?? '') . '</p></div><div class="actions"><a class="button secondary" href="' . stf_h($preview) . '" target="_blank" rel="noopener">Preview</a><a class="button" href="' . stf_h($edit) . '">Edit</a></div></div>';
     }
-    stf_layout('Dashboard', '<p class="pill">STF Revenue content studio</p><h1>News & Events</h1><p class="lede">Write once. Preview the fixed layout, then publish directly to the website.</p>' . $notice . '<div class="actions"><a class="button" href="/admin/?action=edit&kind=news">+ New story</a><a class="button secondary" href="/admin/?action=edit&kind=events">+ New event</a></div>' . $sections);
+    if ($rows === '') { $rows = '<p class="muted">No entries yet.</p>'; }
+    $tabs = '<div class="admin-tabs" aria-label="Manage content"><a href="/admin/?kind=news"' . ($kind === 'news' ? ' class="active" aria-current="page"' : '') . '>News & Insights</a><a href="/admin/?kind=events"' . ($kind === 'events' ? ' class="active" aria-current="page"' : '') . '>Events</a></div>';
+    $new = $kind === 'news' ? 'New story' : 'New event';
+    stf_layout($label, '<p class="pill">STF Revenue content studio</p><h1>' . $label . '</h1><p class="lede">Manage ' . ($kind === 'news' ? 'stories and insights' : 'events') . ' here. Preview each page before publishing to the website.</p>' . $notice . $tabs . '<div class="actions"><a class="button" href="/admin/?action=edit&kind=' . $kind . '">+ ' . $new . '</a></div><section class="panel"><h2>' . ($kind === 'news' ? 'Stories' : 'Event entries') . '</h2>' . $rows . '</section>');
 }
 
 function stf_input(string $label, string $name, string $value = '', string $type = 'text', string $help = '', bool $required = false): string {
@@ -549,7 +554,7 @@ function stf_edit_page(string $kind, string $slug = '', ?string $error = null): 
     $isDraft = !empty($item['draft']);
     $form .= '<div class="panel"><h2>Visibility</h2><label class="field">Status<select name="status"><option value="draft"' . ($isDraft ? ' selected' : '') . '>Draft — private preview only</option><option value="published"' . (!$isDraft ? ' selected' : '') . '>Published — show on website</option></select></label><button class="button" type="submit">Save ' . $title . ' →</button></div></form>';
     $preview = $slug ? '<a class="button secondary" href="/admin/?action=preview&kind=' . $kind . '&slug=' . rawurlencode($slug) . '" target="_blank" rel="noopener">Preview page ↗</a>' : '';
-    stf_layout(ucfirst($title), '<p class="pill">' . ($slug ? 'Edit' : 'New') . ' ' . $title . '</p><h1>' . ($slug ? 'Edit ' : 'Create a ') . $title . '</h1><p class="lede">A consistent layout is applied automatically to the archive card and detail page.</p>' . $notice . '<div class="actions">' . $preview . '<a class="button secondary" href="/admin/">← Dashboard</a></div>' . $form);
+    stf_layout(ucfirst($title), '<p class="pill">' . ($slug ? 'Edit' : 'New') . ' ' . $title . '</p><h1>' . ($slug ? 'Edit ' : 'Create a ') . $title . '</h1><p class="lede">A consistent layout is applied automatically to the archive card and detail page.</p>' . $notice . '<div class="actions">' . $preview . '<a class="button secondary" href="/admin/?kind=' . $kind . '">← ' . ($kind === 'news' ? 'News' : 'Events') . '</a></div>' . $form);
 }
 
 function run_admin(): void {
@@ -608,5 +613,5 @@ function run_admin(): void {
         header('Content-Type: image/webp');
         echo stf_decrypt_bytes($encrypted); return;
     }
-    stf_dashboard();
+    stf_dashboard((string)($_GET['kind'] ?? 'news'));
 }

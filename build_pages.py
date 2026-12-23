@@ -113,10 +113,7 @@ why = (
         '<div class="place-grid"><div><img src="assets/kl-hero-reference.webp" alt="Kuala Lumpur" loading="lazy"><h3>Kuala Lumpur</h3></div><div><img src="assets/malaysia-family.webp" alt="Life in Malaysia" loading="lazy"><h3>Malaysia living</h3></div><div><img src="assets/property.webp" alt="Modern Malaysian residences" loading="lazy"><h3>Property & place</h3></div></div>')
 )
 
-updates = (
-    section("THE LATEST", "Stories and conversations", '<p class="inner-lede">Follow STF Revenue’s news, practical guides and events in Malaysia and beyond.</p><div class="archive-grid"><!-- CMS_LATEST --></div>')
-    + section("EXPLORE", "Choose what interests you", '<div class="detail-grid"><a class="detail-card update-choice" href="news.html"><span class="detail-number">01</span><h3>News & Insights</h3><p>Company updates and guides for planning life in Malaysia.</p><strong>Read the news →</strong></a><a class="detail-card update-choice" href="events.html"><span class="detail-number">02</span><h3>Events</h3><p>Meet the team at sessions, exhibitions and roadshows.</p><strong>Browse events →</strong></a></div>', "tinted")
-)
+updates = section("NEWS & EVENTS", "Stories and conversations", '<p class="inner-lede">Browse STF Revenue’s news, practical guides and events in Malaysia and beyond.</p><div class="content-tabs" aria-label="Filter News and Events"><button type="button" class="active" data-filter="all" aria-pressed="true">All</button><button type="button" data-filter="news" aria-pressed="false">News</button><button type="button" data-filter="events" aria-pressed="false">Events</button></div><p class="filter-status" id="filter-status" aria-live="polite"></p><div class="archive-grid combined-archive" id="combined-archive"><!-- CMS_ALL_POSTS --></div>')
 
 faq = (
     section("FREQUENTLY ASKED QUESTIONS", "Answers for the next step",
@@ -163,10 +160,10 @@ for key, (title, headline, deck, image, body) in PAGES.items():
 <!-- TRACKING_END -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=content-2"><link rel="stylesheet" href="subpages.css?v=content-2"></head>
+<link rel="stylesheet" href="styles.css?v=combined-1"><link rel="stylesheet" href="subpages.css?v=combined-1"></head>
 <body data-page="{key}">{tracking_body()}<a class="skip-link" href="#main">Skip to content</a><header class="header" id="top"><a class="brand" href="index.html" aria-label="STF Revenue home"><img class="brand-logo" src="{LOGO}" alt="STF Revenue (MM2H) Sdn Bhd"></a><nav class="nav" id="main-nav" aria-label="Main navigation">{nav}</nav><span class="language">EN</span><a class="contact-button" href="contact.html">Contact Us</a><button class="menu-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="main-nav"><span></span><span></span><span></span></button></header>
 <main id="main"><section class="inner-hero" style="--hero-image:url('{image}')"><div class="inner-hero-copy"><p class="eyebrow">STF REVENUE <span></span></p><h1>{headline}</h1><p>{deck}</p><a class="btn solid" href="{contact_href}">Book a consultation <span>→</span></a></div></section>{body}<section class="inner-cta"><img class="inner-cta-flower" src="assets/hibiscus-photo.webp" alt="" aria-hidden="true" loading="lazy" decoding="async"><div><p class="eyebrow">YOUR MALAYSIA JOURNEY <span></span></p><h2>Let’s move forward, together.</h2><p>Speak with STF Revenue about the path that fits your plans.</p></div><a class="btn light" href="{contact_href}">Contact our team <span>→</span></a></section></main>
-{FOOTER}<script src="site.js?v=content-1"></script><script src="subpages.js"></script></body></html>'''
+{FOOTER}<script src="site.js?v=combined-1"></script><script src="subpages.js"></script></body></html>'''
     (ROOT / {"why": "why-malaysia"}.get(key, key)).with_suffix(".html").write_text(html)
 
 build_site_seo()

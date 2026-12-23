@@ -1,6 +1,6 @@
 # STF Revenue internal News & Events admin
 
-This is an STF Revenue PHP application. Staff log in at `/admin/`; no hosted CMS or third-party sign-in is involved. It stores stories and events in a private SQLite database, generates the public archive/detail pages, and offers a private preview for drafts.
+This is an STF Revenue PHP application. Staff log in at `/admin/`; no hosted CMS or third-party sign-in is involved. It stores stories and events in a private SQLite database, generates the public archive/detail pages, and offers a private preview for drafts. The admin has separate News and Events management views. The public `updates.html` page brings every post together with All, News and Events filters.
 
 ## Hosting requirements
 

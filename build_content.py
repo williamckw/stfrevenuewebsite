@@ -103,7 +103,7 @@ def card(item, depth=0):
     prefix = "../" * depth
     label = "EVENT" if item["kind"] == "events" else h(item.get("category") or "NEWS")
     action = "View event" if item["kind"] == "events" else "Read story"
-    return (f'<a class="archive-card cms-card" href="{prefix}{h(item["url"])}">'
+    return (f'<a class="archive-card cms-card" data-content-type="{item["kind"]}" href="{prefix}{h(item["url"])}">'
             f'<img src="{h(local_image(item.get("cover"), depth))}" alt="{h(item.get("cover_alt"))}" loading="lazy">'
             f'<div><span>{label}</span><h3>{h(item["title"])}</h3>'
             f'<p>{h(item["summary"])}</p><small>{pretty_day(item["published_at"])}</small><b>{action} ↗</b></div></a>')
@@ -185,6 +185,7 @@ def detail(item, related):
 
 def build():
     news, events = entries("news"), entries("events")
+    legacy_cards = []
     for name, items in (("news", news), ("events", events)):
         page = ROOT / f"{name}.html"
         source = page.read_text()
@@ -192,6 +193,8 @@ def build():
             old_url = safe_url(item.get("source_url"))
             if old_url:
                 source = re.sub(r'<a class="archive-card" href="' + re.escape(h(old_url)) + r'">.*?</a>', '', source, flags=re.DOTALL)
+        legacy_cards.extend(card_html.replace('class="archive-card"', f'class="archive-card" data-content-type="{name}"', 1)
+                            for card_html in re.findall(r'<a class="archive-card" href="[^"]+">.*?</a>', source, flags=re.DOTALL))
         page.write_text(source.replace(f"<!-- CMS_{name.upper()} -->", ''.join(card(item) for item in items)))
         folder = ROOT / name
         folder.mkdir(exist_ok=True)
@@ -201,7 +204,7 @@ def build():
             (folder / f'{item["slug"]}.html').write_text(detail(item, [other for other in items if other != item]))
     latest = sorted(news + events, key=lambda item: item["published_at"], reverse=True)
     page = ROOT / "updates.html"
-    page.write_text(page.read_text().replace("<!-- CMS_LATEST -->", ''.join(card(item) for item in latest[:4])))
+    page.write_text(page.read_text().replace("<!-- CMS_ALL_POSTS -->", ''.join(card(item) for item in latest) + ''.join(legacy_cards)))
     tree = ET.parse(ROOT / "sitemap.xml")
     ns = "http://www.sitemaps.org/schemas/sitemap/0.9"
     for item in latest:

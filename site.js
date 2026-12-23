@@ -36,6 +36,36 @@ if (siteNav) {
     }
   });
 }
+const contentTabs = document.querySelector('.content-tabs');
+if (contentTabs) {
+  const buttons = [...contentTabs.querySelectorAll('button[data-filter]')];
+  const cards = [...document.querySelectorAll('.combined-archive [data-content-type]')];
+  const status = document.querySelector('#filter-status');
+  const valid = ['all', 'news', 'events'];
+  const show = (filter, updateUrl = false) => {
+    if (!valid.includes(filter)) filter = 'all';
+    buttons.forEach(button => {
+      const active = button.dataset.filter === filter;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', String(active));
+    });
+    let count = 0;
+    cards.forEach(card => {
+      card.hidden = filter !== 'all' && card.dataset.contentType !== filter;
+      if (!card.hidden) count++;
+    });
+    if (status) status.textContent = `Showing ${count} ${filter === 'all' ? 'posts and events' : filter === 'news' ? 'news posts' : 'events'}`;
+    if (updateUrl) {
+      const url = new URL(window.location.href);
+      if (filter === 'all') url.searchParams.delete('type');
+      else url.searchParams.set('type', filter);
+      window.history.replaceState(null, '', url);
+    }
+  };
+  buttons.forEach(button => button.addEventListener('click', () => show(button.dataset.filter, true)));
+  show(new URLSearchParams(window.location.search).get('type') || 'all');
+  window.addEventListener('popstate', () => show(new URLSearchParams(window.location.search).get('type') || 'all'));
+}
 if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObserver' in window) {
   const motionTargets = document.querySelectorAll(
     '.inner-section .eyebrow, .inner-section h2, .inner-split .prose, .inner-split img, .detail-card, .archive-card, .place-grid > div, .contact-info, .contact-form, .footer-brand, .footer-column, .footer-bottom'
