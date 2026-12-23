@@ -185,11 +185,11 @@
 .post-feature--square .post-cover img { width: min(100%, 600px); max-height: 600px; }
 .post-feature--poster { max-width: 510px; }
 .post-feature--poster .post-cover img { max-height: 690px; }
-.post-cover > a { display: block; max-width: 100%; }
-.post-cover > a img { transition: transform .3s ease; }
-.post-cover > a:hover img { transform: scale(1.015); }
+.post-image-trigger { display: block; max-width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; margin: auto; }
+.post-image-trigger img { transition: transform .3s ease; }
+.post-image-trigger:hover img { transform: scale(1.012); }
+.post-image-trigger:focus-visible { outline: 3px solid var(--red); outline-offset: 5px; border-radius: 8px; }
 .post-cover figcaption { margin-top: 13px; color: #806c70; font: 600 12px var(--sans); }
-.post-cover figcaption a { color: var(--red); text-decoration: underline; text-underline-offset: 3px; }
 .post-event-info { width: min(960px, 88%); margin: 45px auto 0; padding: 22px 0 19px; border-top: 1px solid #decfca; border-bottom: 1px solid #decfca; }
 .post-event-info .post-kicker { margin-bottom: 15px; }
 .post-event-info dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; margin: 0; }
@@ -199,16 +199,40 @@
 .post-reading-label { display: flex; justify-content: space-between; gap: 20px; padding: 15px 0 23px; border-top: 1px solid #d9c8c4; color: var(--red); font: 700 11px var(--sans); letter-spacing: .16em; }
 .post-reading-label span + span { color: #a58d90; }
 .post-content { width: 100%; color: #33282b; }
+.post-block { margin: 0 0 34px; }
+.post-block--text > :last-child { margin-bottom: 0; }
+.post-block--image { text-align: center; }
+.post-block--image.post-block--small { max-width: 45%; }
+.post-block--image.post-block--medium { max-width: 70%; }
+.post-block--image.post-block--center { margin-left: auto; margin-right: auto; }
+.post-block--image.post-block--right { margin-left: auto; margin-right: 0; }
+.post-block--image img { display: block; max-width: 100%; max-height: 650px; width: auto; height: auto; object-fit: contain; border-radius: 8px; box-shadow: 0 12px 30px #41212b16; }
+.post-block--image figcaption, .post-gallery figcaption { margin-top: 10px; font-size: 14px; line-height: 1.5; color: #6b5a5e; }
+.post-button-block { margin-top: 16px; margin-bottom: 18px; }
+.post-button-block .btn { min-height: 48px; padding: 12px 23px; font-size: 15px; line-height: 1.3; }
+.post-button-block .btn.outline { border: 1px solid var(--red); background: #fffaf7; color: var(--red); }
+.post-button-block .btn.outline:hover { background: #f9e9e7; }
+.post-custom-details { padding: 23px 0; border-top: 1px solid #decfca; border-bottom: 1px solid #decfca; }
+.post-custom-details h2 { margin: 0 0 19px; }
+.post-custom-details dl { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 17px 25px; margin: 0; }
+.post-custom-details dt { color: #8b6b70; font: 700 11px/1.4 var(--sans); letter-spacing: .12em; text-transform: uppercase; }
+.post-custom-details dd { margin: 4px 0 0; font-size: 17px; line-height: 1.55; }
 .post-content p, .post-content li { font-size: clamp(17px, 1.5vw, 19px); line-height: 1.75; }
 .post-content p { margin: 0 0 20px; }
 .post-content h2, .post-content h3 { font-size: clamp(28px, 3vw, 38px); line-height: 1.2; margin: 43px 0 18px; }
 .post-content ul { padding-left: 25px; margin-bottom: 29px; }
 .post-content a:not(.btn) { color: var(--red); text-decoration: underline; text-underline-offset: 4px; }
 .post-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; border-top: 1px solid #e4d7d4; padding-top: 30px; margin-top: 50px; }
-.post-gallery { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px; margin: 54px 0; }
-.post-gallery figure { margin: 0; padding: 14px; border-radius: 17px; background: #f5eeea; }
-.post-gallery img { display: block; width: auto; max-width: 100%; height: auto; max-height: 500px; object-fit: contain; border-radius: 9px; margin: auto; }
-.post-gallery figcaption { font-size: 14px; line-height: 1.5; color: #6b5a5e; padding-top: 10px; }
+.post-gallery { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; }
+.post-gallery--3 { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.post-gallery figure { margin: 0; }
+.post-gallery figure:only-child { grid-column: 1 / -1; width: min(100%, 520px); margin: 0 auto; }
+.post-gallery img { display: block; width: auto; max-width: 100%; height: auto; max-height: 480px; object-fit: contain; border-radius: 8px; margin: auto; }
+.post-lightbox { width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 50px 22px 22px; border: 0; background: #190c10ed; color: #fff; }
+.post-lightbox::backdrop { background: #190c10ed; }
+.post-lightbox img { display: block; max-width: 100%; max-height: calc(100vh - 105px); width: auto; height: auto; object-fit: contain; margin: auto; }
+.post-lightbox button { position: absolute; right: 20px; top: 14px; border: 1px solid #ffffff80; border-radius: 99px; padding: 7px 13px; background: #ffffff16; color: #fff; font: 700 14px var(--sans); cursor: pointer; }
+.post-lightbox p { text-align: center; margin: 10px auto 0; font: 14px/1.4 var(--sans); }
 .post-source { font-size: 14px; font-weight: 700; }
 .post-related h2 { margin-bottom: 30px; }
 .post-related .inner-link { margin-top: 38px; }
@@ -222,6 +246,7 @@
   .post-event-info dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .post-reading { margin: 56px auto 78px; }
   .post-gallery { grid-template-columns: 1fr; }
+  .post-gallery--3 { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
 @media(max-width:540px) {
   .post-hero { padding: 31px 6% 39px; }
@@ -235,6 +260,10 @@
   .post-event-info dl { grid-template-columns: 1fr; gap: 15px; }
   .post-reading { margin-top: 49px; padding: 0 6%; }
   .post-content p, .post-content li { font-size: 17px; line-height: 1.77; }
+  .post-block--image.post-block--small { max-width: 70%; }
+  .post-block--image.post-block--medium { max-width: 90%; }
+  .post-gallery--3 { grid-template-columns: 1fr; }
+  .post-custom-details dl { grid-template-columns: 1fr; }
 }
 
 /* Match the homepage's upright titles and more relaxed reading rhythm. */

@@ -13,3 +13,23 @@ if (contactForm) {
     location.href = `mailto:mm2h@stfgroup.com.my?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   });
 }
+
+if (document.querySelector('.post-image-trigger')) {
+  const lightbox = document.createElement('dialog');
+  lightbox.className = 'post-lightbox';
+  lightbox.setAttribute('aria-label', 'Enlarged image');
+  lightbox.innerHTML = '<button type="button" aria-label="Close enlarged image">Close ✕</button><img alt=""><p></p>';
+  document.body.append(lightbox);
+  const image = lightbox.querySelector('img');
+  const caption = lightbox.querySelector('p');
+  lightbox.querySelector('button').addEventListener('click', () => lightbox.close());
+  lightbox.addEventListener('click', event => { if (event.target === lightbox) lightbox.close(); });
+  document.addEventListener('click', event => {
+    const trigger = event.target.closest('.post-image-trigger');
+    if (!trigger) return;
+    image.src = trigger.dataset.lightboxSrc;
+    image.alt = trigger.dataset.lightboxAlt || '';
+    caption.textContent = image.alt;
+    lightbox.showModal();
+  });
+}

@@ -77,14 +77,70 @@ def markdown(text):
     return "\n".join(blocks)
 
 
+def image_button(path, alt, depth=1):
+    src = h(local_image(path, depth))
+    label = h(alt or "Enlarge image")
+    return (f'<button class="post-image-trigger" type="button" data-lightbox-src="{src}" '
+            f'data-lightbox-alt="{label}" aria-label="Enlarge image: {label}">'
+            f'<img src="{src}" alt="{label}" loading="lazy" decoding="async"></button>')
+
+
+def render_blocks(item):
+    blocks = item.get("blocks")
+    if not isinstance(blocks, list):
+        blocks = [{"type": "text", "text": item.get("body", "")}]
+        if item.get("gallery"):
+            blocks.append({"type": "gallery", "images": item["gallery"], "columns": 2})
+    result = []
+    for block in blocks:
+        if not isinstance(block, dict):
+            continue
+        kind = block.get("type")
+        if kind == "text" and block.get("text", "").strip():
+            result.append(f'<div class="post-block post-block--text">{markdown(block["text"])}</div>')
+        elif kind == "image" and block.get("path"):
+            size = block.get("size") if block.get("size") in {"small", "medium", "full"} else "full"
+            align = block.get("align") if block.get("align") in {"left", "center", "right"} else "center"
+            caption = f'<figcaption>{h(block["caption"])}</figcaption>' if block.get("caption") else ""
+            result.append(f'<figure class="post-block post-block--image post-block--{size} post-block--{align}">'
+                          f'{image_button(block["path"], block.get("alt"))}{caption}</figure>')
+        elif kind == "gallery":
+            columns = 3 if str(block.get("columns")) == "3" else 2
+            figures = []
+            for photo in block.get("images", [])[:20]:
+                if not photo.get("path"):
+                    continue
+                caption = f'<figcaption>{h(photo["caption"])}</figcaption>' if photo.get("caption") else ""
+                figures.append(f'<figure>{image_button(photo["path"], photo.get("alt"))}{caption}</figure>')
+            if figures:
+                result.append(f'<div class="post-block post-gallery post-gallery--{columns}">{"".join(figures)}</div>')
+        elif kind == "details":
+            rows = []
+            for row in block.get("rows", [])[:12]:
+                if row.get("label") and row.get("value"):
+                    rows.append(f'<div><dt>{h(row["label"])}</dt><dd>{h(row["value"])}</dd></div>')
+            if rows:
+                title = h(block.get("title") or "Details")
+                result.append(f'<section class="post-block post-custom-details"><h2>{title}</h2><dl>{"".join(rows)}</dl></section>')
+        elif kind == "button":
+            url = safe_url(block.get("url"))
+            if url and block.get("label"):
+                style = "outline" if block.get("style") == "outline" else "solid"
+                result.append(f'<div class="post-block post-button-block"><a class="btn {style}" '
+                              f'href="{h(url)}" target="_blank" rel="noopener noreferrer">{h(block["label"])} ↗</a></div>')
+    return "".join(result)
+
+
 def entries(kind):
     items = []
     for path in sorted((ROOT / "content" / kind).glob("*.json")):
         data = json.loads(path.read_text())
         if data.get("draft", True):
             continue
-        required = ["title", "summary", "published_at", "body"]
+        required = ["title", "summary", "published_at"]
         missing = [field for field in required if not data.get(field)]
+        if not data.get("body") and not data.get("blocks"):
+            missing.append("body or blocks")
         if missing:
             raise ValueError(f"{path}: published entry missing {', '.join(missing)}")
         date.fromisoformat(data["published_at"][:10])
@@ -163,7 +219,7 @@ def detail(item, related):
             detail_rows.append(("Date", dates))
         detail_rows.extend((label, str(item[key])) for key, label in (("time", "Time"), ("venue", "Venue"), ("city", "Location")) if item.get(key))
     details_html = "".join(f'<div><dt>{h(label)}</dt><dd>{h(value)}</dd></div>' for label, value in detail_rows)
-    event_info = (f'<div class="post-event-info"><p class="post-kicker">EVENT DETAILS</p><dl>{details_html}</dl></div>') if detail_rows else ""
+    event_info = (f'<div class="post-event-info"><p class="post-kicker">EVENT DETAILS</p><dl>{details_html}</dl></div>') if detail_rows and item.get("show_event_info", True) else ""
     source = safe_url(item.get("source_url"))
     registration = safe_url(item.get("registration_url"))
     actions = ''
@@ -171,24 +227,18 @@ def detail(item, related):
         actions += f'<a class="btn solid" href="{h(registration)}" rel="noopener noreferrer">Event registration ↗</a>'
     if source:
         actions += f'<a class="post-source" href="{h(source)}" rel="noopener noreferrer">View original announcement ↗</a>'
-    gallery = ''
-    for photo in item.get('gallery', []):
-        caption = f'<figcaption>{h(photo.get("caption"))}</figcaption>' if photo.get('caption') else ''
-        gallery += f'<figure><img src="{h(local_image(photo.get("path"), 1))}" alt="{h(photo.get("alt"))}" loading="lazy">{caption}</figure>'
-    if gallery:
-        gallery = f'<div class="post-gallery">{gallery}</div>'
-    cover_url = h(local_image(item.get("cover"), 1))
-    cover_image = f'<img src="{cover_url}" alt="{h(item.get("cover_alt"))}" decoding="async">'
+    actions_html = f'<div class="post-actions">{actions}</div>' if actions else ""
+    cover_image = image_button(item.get("cover"), item.get("cover_alt"))
     if layout == "poster":
-        cover_image = (f'<a href="{cover_url}" target="_blank" rel="noopener noreferrer" aria-label="Open full poster image">{cover_image}</a>'
-                       f'<figcaption>Poster shown in full · <a href="{cover_url}" target="_blank" rel="noopener noreferrer">Open full-size image ↗</a></figcaption>')
+        cover_image += '<figcaption>Tap or click the poster to enlarge</figcaption>'
+    feature = f'<div class="post-feature post-feature--{layout}"><figure class="post-cover">{cover_image}</figure></div>' if item.get("show_cover", True) else ""
     related_html = ''.join(card(other, 1) for other in related[:2])
     content = f'''<main id="main" class="post-main"><section class="post-hero"><div class="post-hero-wrap">
 <a class="post-back" href="../updates.html?type={kind}">← News &amp; Events</a><div class="post-header-meta"><p class="post-kicker">{h(category.upper())}</p><span>Published {pretty_day(item["published_at"])}</span></div>
 <h1>{h(item["title"])}</h1><p class="post-deck">{h(item["summary"])}</p></div></section>
-<div class="post-feature post-feature--{layout}"><figure class="post-cover">{cover_image}</figure></div>{event_info}
+{feature}{event_info}
 <div class="post-reading"><div class="post-reading-label"><span>{'EVENT OVERVIEW' if kind == 'events' else 'THE STORY'}</span><span>STF REVENUE</span></div>
-<article class="post-content">{markdown(item["body"])}{gallery}<div class="post-actions">{actions}</div></article></div>
+<article class="post-content">{render_blocks(item)}{actions_html}</article></div>
 <section class="inner-section tinted post-related"><div class="inner-wrap"><p class="eyebrow red">KEEP EXPLORING <span></span></p><h2>More from STF Revenue</h2>
 <div class="archive-grid">{related_html}</div><a class="inner-link" href="../updates.html">All news &amp; events <span>→</span></a></div></section></main>'''
     return template[:hero_start] + content + template[hero_end:]

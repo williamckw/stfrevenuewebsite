@@ -158,6 +158,55 @@ function stf_markdown(string $body): string {
     return implode("\n", $blocks);
 }
 
+function stf_image_button(string $path, string $alt): string {
+    $src = stf_h(stf_image($path, 1));
+    $label = stf_h($alt ?: 'Enlarge image');
+    return '<button class="post-image-trigger" type="button" data-lightbox-src="' . $src . '" data-lightbox-alt="' . $label . '" aria-label="Enlarge image: ' . $label . '"><img src="' . $src . '" alt="' . $label . '" loading="lazy" decoding="async"></button>';
+}
+
+function stf_render_blocks(array $item): string {
+    $blocks = $item['blocks'] ?? null;
+    if (!is_array($blocks)) {
+        $blocks = [['type' => 'text', 'text' => $item['body'] ?? '']];
+        if (!empty($item['gallery'])) { $blocks[] = ['type' => 'gallery', 'images' => $item['gallery'], 'columns' => 2]; }
+    }
+    $html = '';
+    foreach ($blocks as $block) {
+        if (!is_array($block)) { continue; }
+        $type = $block['type'] ?? '';
+        if ($type === 'text' && trim((string)($block['text'] ?? '')) !== '') {
+            $html .= '<div class="post-block post-block--text">' . stf_markdown((string)$block['text']) . '</div>';
+        } elseif ($type === 'image' && !empty($block['path'])) {
+            $size = in_array($block['size'] ?? '', ['small', 'medium', 'full'], true) ? $block['size'] : 'full';
+            $align = in_array($block['align'] ?? '', ['left', 'center', 'right'], true) ? $block['align'] : 'center';
+            $caption = !empty($block['caption']) ? '<figcaption>' . stf_h($block['caption']) . '</figcaption>' : '';
+            $html .= '<figure class="post-block post-block--image post-block--' . $size . ' post-block--' . $align . '">' . stf_image_button($block['path'], $block['alt'] ?? '') . $caption . '</figure>';
+        } elseif ($type === 'gallery') {
+            $columns = (int)($block['columns'] ?? 2) === 3 ? 3 : 2;
+            $figures = '';
+            foreach (array_slice($block['images'] ?? [], 0, 20) as $photo) {
+                if (empty($photo['path'])) { continue; }
+                $caption = !empty($photo['caption']) ? '<figcaption>' . stf_h($photo['caption']) . '</figcaption>' : '';
+                $figures .= '<figure>' . stf_image_button($photo['path'], $photo['alt'] ?? '') . $caption . '</figure>';
+            }
+            if ($figures !== '') { $html .= '<div class="post-block post-gallery post-gallery--' . $columns . '">' . $figures . '</div>'; }
+        } elseif ($type === 'details') {
+            $rows = '';
+            foreach (array_slice($block['rows'] ?? [], 0, 12) as $row) {
+                if (!empty($row['label']) && !empty($row['value'])) { $rows .= '<div><dt>' . stf_h($row['label']) . '</dt><dd>' . stf_h($row['value']) . '</dd></div>'; }
+            }
+            if ($rows !== '') { $html .= '<section class="post-block post-custom-details"><h2>' . stf_h($block['title'] ?? 'Details') . '</h2><dl>' . $rows . '</dl></section>'; }
+        } elseif ($type === 'button') {
+            $url = stf_url($block['url'] ?? '');
+            if ($url && !empty($block['label'])) {
+                $style = ($block['style'] ?? '') === 'outline' ? 'outline' : 'solid';
+                $html .= '<div class="post-block post-button-block"><a class="btn ' . $style . '" href="' . stf_h($url) . '" target="_blank" rel="noopener noreferrer">' . stf_h($block['label']) . ' ↗</a></div>';
+            }
+        }
+    }
+    return $html;
+}
+
 function stf_card(array $item, int $depth = 0): string {
     $kind = $item['kind']; $url = str_repeat('../', $depth) . $kind . '/' . $item['slug'] . '.html';
     $label = $kind === 'events' ? 'EVENT' : ($item['category'] ?? 'NEWS');
@@ -226,31 +275,24 @@ function stf_detail(array $item, array $related = [], bool $preview = false): st
         }
     }
     $detailsHtml = implode('', array_map(fn($row) => '<div><dt>' . stf_h($row[0]) . '</dt><dd>' . stf_h($row[1]) . '</dd></div>', $detailRows));
-    $eventInfo = $detailRows ? '<div class="post-event-info"><p class="post-kicker">EVENT DETAILS</p><dl>' . $detailsHtml . '</dl></div>' : '';
+    $eventInfo = $detailRows && (!array_key_exists('show_event_info', $item) || $item['show_event_info']) ? '<div class="post-event-info"><p class="post-kicker">EVENT DETAILS</p><dl>' . $detailsHtml . '</dl></div>' : '';
     $category = $kind === 'events' ? 'EVENTS' : strtoupper($item['category'] ?? 'NEWS');
-    $gallery = '';
-    foreach ($item['gallery'] ?? [] as $photo) {
-        $gallery .= '<figure><img src="' . stf_h(stf_image($photo['path'] ?? '', 1)) . '" alt="' . stf_h($photo['alt'] ?? '') . '" loading="lazy">';
-        if (!empty($photo['caption'])) { $gallery .= '<figcaption>' . stf_h($photo['caption']) . '</figcaption>'; }
-        $gallery .= '</figure>';
-    }
-    $gallery = $gallery ? '<div class="post-gallery">' . $gallery . '</div>' : '';
     $actions = '';
     if ($url = stf_url($item['registration_url'] ?? '')) { $actions .= '<a class="btn solid" href="' . stf_h($url) . '" rel="noopener noreferrer">Event registration ↗</a>'; }
     if ($url = stf_url($item['source_url'] ?? '')) { $actions .= '<a class="post-source" href="' . stf_h($url) . '" rel="noopener noreferrer">View original announcement ↗</a>'; }
-    $coverUrl = stf_h(stf_image($item['cover'] ?? '', 1));
-    $coverImage = '<img src="' . $coverUrl . '" alt="' . stf_h($item['cover_alt'] ?? '') . '" decoding="async">';
+    $actionsHtml = $actions ? '<div class="post-actions">' . $actions . '</div>' : '';
+    $coverImage = stf_image_button($item['cover'] ?? '', $item['cover_alt'] ?? '');
     if ($layout === 'poster') {
-        $coverImage = '<a href="' . $coverUrl . '" target="_blank" rel="noopener noreferrer" aria-label="Open full poster image">' . $coverImage . '</a>' .
-            '<figcaption>Poster shown in full · <a href="' . $coverUrl . '" target="_blank" rel="noopener noreferrer">Open full-size image ↗</a></figcaption>';
+        $coverImage .= '<figcaption>Tap or click the poster to enlarge</figcaption>';
     }
+    $feature = !array_key_exists('show_cover', $item) || $item['show_cover'] ? '<div class="post-feature post-feature--' . $layout . '"><figure class="post-cover">' . $coverImage . '</figure></div>' : '';
     $relatedHtml = implode('', array_map(fn($x) => stf_card($x, 1), array_slice($related, 0, 2)));
     $main = '<main id="main" class="post-main"><section class="post-hero"><div class="post-hero-wrap">' .
         '<a class="post-back" href="../updates.html?type=' . $kind . '">← News &amp; Events</a><div class="post-header-meta"><p class="post-kicker">' . stf_h($category) . '</p><span>Published ' . stf_h(stf_date($item['published_at'])) . '</span></div>' .
         '<h1>' . stf_h($item['title']) . '</h1><p class="post-deck">' . stf_h($item['summary']) . '</p></div></section>' .
-        '<div class="post-feature post-feature--' . $layout . '"><figure class="post-cover">' . $coverImage . '</figure></div>' . $eventInfo .
+        $feature . $eventInfo .
         '<div class="post-reading"><div class="post-reading-label"><span>' . ($kind === 'events' ? 'EVENT OVERVIEW' : 'THE STORY') . '</span><span>STF REVENUE</span></div>' .
-        '<article class="post-content">' . stf_markdown($item['body']) . $gallery . '<div class="post-actions">' . $actions . '</div></article></div>' .
+        '<article class="post-content">' . stf_render_blocks($item) . $actionsHtml . '</article></div>' .
         '<section class="inner-section tinted post-related"><div class="inner-wrap"><p class="eyebrow red">KEEP EXPLORING <span></span></p><h2>More from STF Revenue</h2>' .
         '<div class="archive-grid">' . $relatedHtml . '</div><a class="inner-link" href="../updates.html">All news &amp; events <span>→</span></a></div></section></main>';
     $start = strpos($source, '<main id="main">');
@@ -260,7 +302,7 @@ function stf_detail(array $item, array $related = [], bool $preview = false): st
     if ($preview) {
         $source = str_replace('<meta name="robots" content="index,follow,max-image-preview:large">', '<meta name="robots" content="noindex,nofollow">', $source);
         $source = str_replace('<main id="main" class="post-main">', '<main id="main" class="post-main"><div class="preview-banner">Private preview · Visible to signed-in staff only</div>', $source);
-        $source = preg_replace_callback('/(src|href)="\.\.\/assets\/uploads\/(editor-[a-f0-9]{24}\.webp)"/',
+        $source = preg_replace_callback('/(src|href|data-lightbox-src)="\.\.\/assets\/uploads\/(editor-[a-f0-9]{24}\.webp)"/',
             fn($m) => $m[1] . '="/admin/?action=image&amp;name=' . $m[2] . '"', $source);
     }
     return $source;
@@ -277,6 +319,13 @@ function stf_publish(): void {
             foreach (array_merge([['path' => $item['cover'] ?? '']], $item['gallery'] ?? []) as $photo) {
                 $name = stf_private_image_name($photo['path'] ?? '');
                 if ($name) { $neededImages[$name] = true; }
+            }
+            foreach ($item['blocks'] ?? [] as $block) {
+                $photos = ($block['type'] ?? '') === 'gallery' ? ($block['images'] ?? []) : [$block];
+                foreach ($photos as $photo) {
+                    $name = stf_private_image_name($photo['path'] ?? '');
+                    if ($name) { $neededImages[$name] = true; }
+                }
             }
         }
         $publicUploads = STF_PUBLIC . '/assets/uploads';
@@ -373,7 +422,7 @@ function stf_start_session(): void {
     header('Referrer-Policy: same-origin');
     if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') { header('Strict-Transport-Security: max-age=31536000'); }
     header('Cache-Control: no-store, private');
-    header("Content-Security-Policy: default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; form-action 'self'; base-uri 'self'; frame-ancestors 'none'");
+    header("Content-Security-Policy: default-src 'none'; img-src 'self' data:; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; form-action 'self'; base-uri 'self'; frame-ancestors 'none'");
     ini_set('session.use_strict_mode', '1');
     ini_set('session.use_only_cookies', '1');
     ini_set('session.save_path', STF_PRIVATE . '/sessions');
@@ -429,6 +478,94 @@ function stf_field(string $key, int $max = 10000): string {
     return $value;
 }
 
+function stf_block_text(mixed $value, int $max = 10000): string {
+    if (!is_string($value) || mb_strlen($value) > $max) { throw new InvalidArgumentException('A content block contains invalid or oversized text.'); }
+    return trim($value);
+}
+
+function stf_block_file(string $field, string $id, ?int $index = null): array {
+    $files = $_FILES[$field] ?? [];
+    $name = $files['name'][$id] ?? null;
+    if ($index !== null) { $name = $name[$index] ?? null; }
+    if ($name === null) { return []; }
+    $part = static function(string $key) use ($files, $id, $index): mixed {
+        $value = $files[$key][$id] ?? null;
+        return $index === null ? $value : ($value[$index] ?? null);
+    };
+    return ['name' => $name, 'tmp_name' => $part('tmp_name'), 'size' => $part('size'), 'error' => $part('error')];
+}
+
+function stf_save_blocks(): array {
+    $posted = $_POST['blocks'] ?? [];
+    if (!is_array($posted) || count($posted) > 40) { throw new InvalidArgumentException('A post may contain up to 40 content blocks.'); }
+    $blocks = [];
+    foreach ($posted as $id => $row) {
+        if (!preg_match('/^[a-zA-Z0-9_-]{1,30}$/', (string)$id) || !is_array($row)) { throw new InvalidArgumentException('Invalid content block.'); }
+        $type = stf_block_text($row['type'] ?? '', 20);
+        if ($type === 'text') {
+            $value = stf_block_text($row['text'] ?? '', 100000);
+            if ($value !== '') { $blocks[] = ['type' => 'text', 'text' => $value]; }
+        } elseif ($type === 'image') {
+            $path = stf_block_text($row['path'] ?? '', 250);
+            $upload = stf_upload(stf_block_file('block_image', (string)$id));
+            if ($upload) { $path = $upload; }
+            if ($path === '') { continue; }
+            if (!preg_match('#^assets/[a-zA-Z0-9/_-]+\.webp$#', $path)) { throw new InvalidArgumentException('Invalid image path.'); }
+            $alt = stf_block_text($row['alt'] ?? '', 180);
+            if ($alt === '') { throw new InvalidArgumentException('Add a description to each image block.'); }
+            $size = stf_block_text($row['size'] ?? 'full', 10);
+            if (!in_array($size, ['small', 'medium', 'full'], true)) { throw new InvalidArgumentException('Choose a valid image size.'); }
+            $align = stf_block_text($row['align'] ?? 'center', 10);
+            if (!in_array($align, ['left', 'center', 'right'], true)) { throw new InvalidArgumentException('Choose a valid image alignment.'); }
+            $blocks[] = ['type' => 'image', 'path' => $path, 'alt' => $alt, 'caption' => stf_block_text($row['caption'] ?? '', 300), 'size' => $size, 'align' => $align];
+        } elseif ($type === 'gallery') {
+            $images = [];
+            foreach ($row['images'] ?? [] as $i => $photo) {
+                if (!is_array($photo) || !empty($photo['remove'])) { continue; }
+                $path = stf_block_text($photo['path'] ?? '', 250);
+                if (!preg_match('#^assets/[a-zA-Z0-9/_-]+\.webp$#', $path)) { throw new InvalidArgumentException('Invalid gallery image path.'); }
+                $alt = stf_block_text($photo['alt'] ?? '', 180);
+                if ($alt === '') { throw new InvalidArgumentException('Add a description to each gallery image.'); }
+                $images[] = ['path' => $path, 'alt' => $alt, 'caption' => stf_block_text($photo['caption'] ?? '', 300)];
+            }
+            $names = $_FILES['block_gallery']['name'][$id] ?? [];
+            if (is_array($names)) {
+                foreach (array_keys($names) as $i) {
+                    $file = stf_block_file('block_gallery', (string)$id, (int)$i);
+                    $path = stf_upload($file);
+                    if ($path) { $images[] = ['path' => $path, 'alt' => mb_substr(pathinfo((string)$file['name'], PATHINFO_FILENAME) ?: 'Gallery photo', 0, 180), 'caption' => '']; }
+                }
+            }
+            if (count($images) > 20) { throw new InvalidArgumentException('A gallery may contain up to 20 images.'); }
+            if ($images) {
+                $columns = stf_block_text($row['columns'] ?? '2', 1);
+                if (!in_array($columns, ['2', '3'], true)) { throw new InvalidArgumentException('Choose two or three gallery columns.'); }
+                $blocks[] = ['type' => 'gallery', 'images' => $images, 'columns' => (int)$columns];
+            }
+        } elseif ($type === 'details') {
+            $lines = preg_split('/\r?\n/', stf_block_text($row['lines'] ?? '', 3000));
+            $rows = [];
+            foreach ($lines as $line) {
+                if (trim($line) === '') { continue; }
+                $parts = explode('|', $line, 2);
+                if (count($parts) !== 2 || trim($parts[0]) === '' || trim($parts[1]) === '') { throw new InvalidArgumentException('Write each detail as Label | Value.'); }
+                $rows[] = ['label' => mb_substr(trim($parts[0]), 0, 50), 'value' => mb_substr(trim($parts[1]), 0, 250)];
+            }
+            if (count($rows) > 12) { throw new InvalidArgumentException('A details block may contain up to 12 rows.'); }
+            if ($rows) { $blocks[] = ['type' => 'details', 'title' => stf_block_text($row['title'] ?? 'Details', 100), 'rows' => $rows]; }
+        } elseif ($type === 'button') {
+            $label = stf_block_text($row['label'] ?? '', 80);
+            $url = stf_block_text($row['url'] ?? '', 1000);
+            if ($label === '' && $url === '') { continue; }
+            if ($label === '' || !stf_url($url)) { throw new InvalidArgumentException('Each button needs a label and a full https link.'); }
+            $style = stf_block_text($row['style'] ?? 'solid', 10);
+            if (!in_array($style, ['solid', 'outline'], true)) { throw new InvalidArgumentException('Choose a valid button style.'); }
+            $blocks[] = ['type' => 'button', 'label' => $label, 'url' => $url, 'style' => $style];
+        } else { throw new InvalidArgumentException('Unknown content block type.'); }
+    }
+    return $blocks;
+}
+
 function stf_save_form(): array {
     $kind = stf_field('kind', 10);
     if (!in_array($kind, ['news', 'events'], true)) { throw new InvalidArgumentException('Invalid content type.'); }
@@ -442,7 +579,7 @@ function stf_save_form(): array {
               'venue' => 200, 'city' => 150, 'registration_url' => 1000] as $field => $max) {
         $data[$field] = stf_field($field, $max);
     }
-    foreach (['title', 'summary', 'published_at', 'body'] as $required) {
+    foreach (['title', 'summary', 'published_at'] as $required) {
         if ($data[$required] === '') { throw new InvalidArgumentException("Please complete $required."); }
     }
     if (!stf_date($data['published_at'])) { throw new InvalidArgumentException('Choose a valid publication date.'); }
@@ -469,27 +606,12 @@ function stf_save_form(): array {
         $layout = $info ? ($ratio < .9 ? 'poster' : ($ratio < 1.18 ? 'square' : 'wide')) : ($existing['cover_layout'] ?? 'wide');
     }
     $data['cover_layout'] = $layout;
-    $gallery = [];
-    foreach ($existing['gallery'] ?? [] as $i => $photo) {
-        if (!empty($_POST['gallery_remove'][$i])) { continue; }
-        $photo['alt'] = trim((string)($_POST['gallery_alt'][$i] ?? $photo['alt'] ?? ''));
-        $photo['caption'] = trim((string)($_POST['gallery_caption'][$i] ?? $photo['caption'] ?? ''));
-        if ($photo['alt'] === '') { throw new InvalidArgumentException('Every gallery photo needs a description.'); }
-        $gallery[] = $photo;
-    }
-    $files = $_FILES['gallery_files'] ?? null;
-    if ($files && is_array($files['name'])) {
-        foreach ($files['name'] as $i => $name) {
-            $file = ['name' => $name, 'tmp_name' => $files['tmp_name'][$i], 'size' => $files['size'][$i], 'error' => $files['error'][$i]];
-            $path = stf_upload($file);
-            if ($path) {
-                $alt = trim((string)pathinfo((string)$name, PATHINFO_FILENAME));
-                $gallery[] = ['path' => $path, 'alt' => mb_substr($alt ?: 'Event photo', 0, 180), 'caption' => ''];
-            }
-        }
-    }
-    if (count($gallery) > 20) { throw new InvalidArgumentException('A gallery may contain up to 20 photos.'); }
-    $data['gallery'] = $gallery;
+    $data['show_cover'] = !empty($_POST['show_cover']);
+    if ($kind === 'events') { $data['show_event_info'] = !empty($_POST['show_event_info']); }
+    $data['blocks'] = stf_save_blocks();
+    if (!$data['blocks']) { throw new InvalidArgumentException('Add at least one content block.'); }
+    $data['body'] = implode("\n\n", array_map(fn($block) => $block['text'], array_filter($data['blocks'], fn($block) => $block['type'] === 'text')));
+    $data['gallery'] = [];
     $data['draft'] = stf_field('status', 20) !== 'published';
     $slug = $original ?: stf_slug($data['title']);
     if (!$original && stf_entry($kind, $slug)) { $slug .= '-' . bin2hex(random_bytes(3)); }
@@ -500,9 +622,9 @@ function stf_save_form(): array {
 
 function stf_layout(string $title, string $body, bool $signedIn = true): void {
     $nav = $signedIn ? '<nav><a href="/admin/">Dashboard</a><a href="/admin/?action=edit&kind=news">New story</a><a href="/admin/?action=edit&kind=events">New event</a><a href="/updates.html" target="_blank" rel="noopener">View website ↗</a><form method="post" action="/admin/"><input type="hidden" name="action" value="logout">' . stf_csrf() . '<button class="text-button">Log out</button></form></nav>' : '';
-    echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>' . stf_h($title) . ' | STF Revenue Admin</title><style>
+    echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>' . stf_h($title) . ' | STF Revenue Admin</title><link rel="stylesheet" href="/admin/editor.css"><style>
     :root{--red:#8f1228;--ink:#281b1e;--line:#e8d9d6;--bg:#faf6f3}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}a{color:var(--red);text-decoration:none}a:hover{text-decoration:underline}header{background:#fff;border-bottom:1px solid var(--line);padding:18px clamp(20px,4vw,60px);display:flex;align-items:center;justify-content:space-between;gap:30px;flex-wrap:wrap}header img{width:145px;height:auto}nav{display:flex;align-items:center;gap:22px;flex-wrap:wrap;font-size:14px;font-weight:600}nav form{margin:0}.text-button{background:none;border:0;color:var(--red);font:inherit;cursor:pointer}main{max-width:1160px;margin:55px auto 100px;padding:0 24px}h1,h2{font-family:Georgia,serif;line-height:1.07;letter-spacing:-.025em}h1{font-size:clamp(43px,5vw,65px);margin:0 0 14px}h2{font-size:30px}.lede{color:#6e5b5f;max-width:700px;margin:0 0 36px}.panel{background:#fff;border:1px solid var(--line);border-radius:22px;padding:clamp(24px,3vw,42px);box-shadow:0 15px 35px #32141b0b;margin-bottom:25px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}.row{display:grid;grid-template-columns:1fr auto;gap:20px;align-items:center;border-top:1px solid var(--line);padding:22px 0}.row h3{margin:0 0 5px;font:600 25px/1.18 Georgia,serif}.row p{margin:0;color:#6e5b5f;font-size:14px}.pill{display:inline-block;background:#f7e9e9;color:var(--red);border-radius:99px;padding:5px 11px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}.pill.draft{background:#f1eeeb;color:#6e5b5f}.button{display:inline-block;border:0;background:var(--red);color:#fff;padding:12px 21px;border-radius:99px;font:600 14px system-ui;cursor:pointer;white-space:nowrap}.button:hover{background:#68101e;text-decoration:none}.button.secondary{background:#fff;color:var(--red);border:1px solid var(--red)}.actions{display:flex;gap:10px;flex-wrap:wrap;margin:25px 0}.admin-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 24px;padding:5px;background:#f4e9e6;border-radius:999px;width:max-content;max-width:100%}.admin-tabs a{padding:9px 19px;border-radius:999px;font-size:14px;font-weight:700;white-space:nowrap}.admin-tabs a.active{background:var(--red);color:#fff;box-shadow:0 5px 15px #5e112124}.field{display:block;margin-bottom:21px;font-size:14px;font-weight:700}.field input,.field textarea,.field select{display:block;margin-top:8px;width:100%;padding:13px 14px;border:1px solid #d6c6c3;border-radius:9px;background:#fffdfa;color:var(--ink);font:16px/1.5 system-ui}.field textarea{min-height:115px;resize:vertical}.field textarea.body{min-height:340px}.field small{display:block;color:#806d70;font-weight:400;margin-top:6px}.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 22px}.notice{padding:15px 18px;border-radius:10px;background:#f5e8dd;color:#6a342a;margin-bottom:24px}.notice.error{background:#ffe8e8;color:#8e1026}.photo{display:flex;gap:18px;align-items:center;padding:15px 0;border-top:1px solid var(--line)}.photo img{width:135px;height:90px;object-fit:cover;border-radius:8px}.photo-fields{flex:1}.muted{color:#74666a}.login{max-width:520px;margin:10vh auto}.login h1{font-size:50px}.preview-banner{position:sticky;top:0;z-index:50;background:#8f1228;color:#fff;text-align:center;padding:12px;font:700 14px system-ui}@media(max-width:700px){main{margin:35px auto 70px}.grid,.form-grid{grid-template-columns:1fr}.row{grid-template-columns:1fr}.photo{align-items:flex-start;flex-direction:column}.photo img{width:100%;height:180px}}
-    </style></head><body><header><a href="/admin/"><img src="/assets/stf-logo.webp" alt="STF Revenue"></a>' . $nav . '</header><main>' . $body . '</main></body></html>';
+    </style></head><body><header><a href="/admin/"><img src="/assets/stf-logo.webp" alt="STF Revenue"></a>' . $nav . '</header><main>' . $body . '</main>' . ($signedIn ? '<script src="/admin/editor.js" defer></script>' : '') . '</body></html>';
 }
 
 function stf_login_page(?string $error = null): void {
@@ -522,7 +644,8 @@ function stf_dashboard(string $kind = 'news'): void {
         $draft = !empty($item['draft']);
         $edit = '/admin/?action=edit&kind=' . $kind . '&slug=' . rawurlencode($item['slug']);
         $preview = '/admin/?action=preview&kind=' . $kind . '&slug=' . rawurlencode($item['slug']);
-        $rows .= '<div class="row"><div><span class="pill' . ($draft ? ' draft' : '') . '">' . ($draft ? 'Draft' : 'Published') . '</span><h3>' . stf_h($item['title']) . '</h3><p>' . stf_h(stf_date($item['published_at'] ?? '')) . ' · ' . stf_h($item['summary'] ?? '') . '</p></div><div class="actions"><a class="button secondary" href="' . stf_h($preview) . '" target="_blank" rel="noopener">Preview</a><a class="button" href="' . stf_h($edit) . '">Edit</a></div></div>';
+        $copy = '/admin/?action=edit&kind=' . $kind . '&duplicate=' . rawurlencode($item['slug']);
+        $rows .= '<div class="row"><div><span class="pill' . ($draft ? ' draft' : '') . '">' . ($draft ? 'Draft' : 'Published') . '</span><h3>' . stf_h($item['title']) . '</h3><p>' . stf_h(stf_date($item['published_at'] ?? '')) . ' · ' . stf_h($item['summary'] ?? '') . '</p></div><div class="actions"><a class="button secondary" href="' . stf_h($preview) . '" target="_blank" rel="noopener">Preview</a><a class="button secondary" href="' . stf_h($copy) . '">Duplicate</a><a class="button" href="' . stf_h($edit) . '">Edit</a></div></div>';
     }
     if ($rows === '') { $rows = '<p class="muted">No entries yet.</p>'; }
     $tabs = '<div class="admin-tabs" aria-label="Manage content"><a href="/admin/?kind=news"' . ($kind === 'news' ? ' class="active" aria-current="page"' : '') . '>News & Insights</a><a href="/admin/?kind=events"' . ($kind === 'events' ? ' class="active" aria-current="page"' : '') . '>Events</a></div>';
@@ -534,12 +657,78 @@ function stf_input(string $label, string $name, string $value = '', string $type
     return '<label class="field">' . stf_h($label) . '<input type="' . stf_h($type) . '" name="' . stf_h($name) . '" value="' . stf_h($value) . '"' . ($required ? ' required' : '') . '>' . ($help ? '<small>' . stf_h($help) . '</small>' : '') . '</label>';
 }
 
+function stf_editor_blocks(array $item): array {
+    if (isset($item['blocks']) && is_array($item['blocks'])) { return $item['blocks']; }
+    $blocks = [];
+    if (!empty($item['body'])) { $blocks[] = ['type' => 'text', 'text' => $item['body']]; }
+    if (!empty($item['gallery'])) { $blocks[] = ['type' => 'gallery', 'images' => $item['gallery'], 'columns' => 2]; }
+    return $blocks ?: [['type' => 'text', 'text' => '']];
+}
+
+function stf_block_editor(array $block, string $id): string {
+    $type = $block['type'] ?? 'text';
+    $names = ['text' => 'Text', 'image' => 'Image', 'gallery' => 'Gallery', 'details' => 'Details', 'button' => 'Button'];
+    if (!isset($names[$type])) { return ''; }
+    $base = 'blocks[' . $id . ']';
+    $html = '<section class="editor-block" data-block-id="' . stf_h($id) . '"><div class="block-heading"><strong>' . $names[$type] . '</strong><div><button type="button" data-move="up" aria-label="Move block up">↑</button><button type="button" data-move="down" aria-label="Move block down">↓</button><button type="button" data-remove-block aria-label="Remove block">Remove</button></div></div><input type="hidden" name="' . $base . '[type]" value="' . $type . '">';
+    if ($type === 'text') {
+        $html .= '<label class="field">Text and headings<textarea class="body" name="' . $base . '[text]">' . stf_h($block['text'] ?? '') . '</textarea><small>Use ## for headings, - for lists, **bold**, and [text](https://example.com) for links.</small></label>';
+    } elseif ($type === 'image') {
+        if (!empty($block['path'])) { $html .= '<div class="photo"><img src="' . stf_h(stf_admin_image_url($block['path'])) . '" alt=""><span class="muted">Current image</span></div>'; }
+        $html .= '<input type="hidden" name="' . $base . '[path]" value="' . stf_h($block['path'] ?? '') . '">';
+        $html .= '<label class="field">Upload or replace image<input type="file" name="block_image[' . $id . ']" accept="image/jpeg,image/png,image/webp"></label>' .
+            stf_input('Image description', $base . '[alt]', $block['alt'] ?? '', 'text', 'Describe the image for accessibility.') .
+            stf_input('Caption', $base . '[caption]', $block['caption'] ?? '');
+        $html .= '<label class="field">Display width<select name="' . $base . '[size]">';
+        foreach (['small' => 'Small · 45%', 'medium' => 'Medium · 70%', 'full' => 'Full article width'] as $value => $label) {
+            $html .= '<option value="' . $value . '"' . (($block['size'] ?? 'full') === $value ? ' selected' : '') . '>' . $label . '</option>';
+        }
+        $html .= '</select></label>';
+        $html .= '<label class="field">Alignment<select name="' . $base . '[align]">';
+        foreach (['left' => 'Left', 'center' => 'Centre', 'right' => 'Right'] as $value => $label) {
+            $html .= '<option value="' . $value . '"' . (($block['align'] ?? 'center') === $value ? ' selected' : '') . '>' . $label . '</option>';
+        }
+        $html .= '</select></label>';
+    } elseif ($type === 'gallery') {
+        $html .= '<label class="field">Gallery columns<select name="' . $base . '[columns]"><option value="2"' . ((int)($block['columns'] ?? 2) === 2 ? ' selected' : '') . '>2 columns</option><option value="3"' . ((int)($block['columns'] ?? 2) === 3 ? ' selected' : '') . '>3 columns</option></select></label>';
+        foreach ($block['images'] ?? [] as $i => $photo) {
+            $photoBase = $base . '[images][' . $i . ']';
+            $html .= '<div class="photo"><img src="' . stf_h(stf_admin_image_url($photo['path'] ?? '')) . '" alt=""><div class="photo-fields"><input type="hidden" name="' . $photoBase . '[path]" value="' . stf_h($photo['path'] ?? '') . '">' .
+                stf_input('Image description', $photoBase . '[alt]', $photo['alt'] ?? '') . stf_input('Caption', $photoBase . '[caption]', $photo['caption'] ?? '') .
+                '<label><input type="checkbox" name="' . $photoBase . '[remove]" value="1"> Remove this image</label></div></div>';
+        }
+        $html .= '<label class="field">Add gallery images<input type="file" name="block_gallery[' . $id . '][]" accept="image/jpeg,image/png,image/webp" multiple><small>Up to 20 images. Add descriptions and captions after saving.</small></label>';
+    } elseif ($type === 'details') {
+        $lines = isset($block['lines']) ? (string)$block['lines'] : implode("\n", array_map(fn($row) => ($row['label'] ?? '') . ' | ' . ($row['value'] ?? ''), $block['rows'] ?? []));
+        $html .= stf_input('Section title', $base . '[title]', $block['title'] ?? 'Details') .
+            '<label class="field">Detail rows<textarea name="' . $base . '[lines]" rows="5" placeholder="Venue | Kuala Lumpur&#10;Location | Malaysia">' . stf_h($lines) . '</textarea><small>One row per line, formatted as Label | Value. All values display as text.</small></label>';
+    } elseif ($type === 'button') {
+        $html .= stf_input('Button text', $base . '[label]', $block['label'] ?? '', 'text', 'For example, Chat on WhatsApp or Register now.') .
+            stf_input('Button link', $base . '[url]', $block['url'] ?? '', 'url', 'Paste a full https://wa.me/… or other website link.') .
+            '<label class="field">Appearance<select name="' . $base . '[style]"><option value="solid"' . (($block['style'] ?? 'solid') === 'solid' ? ' selected' : '') . '>Filled red</option><option value="outline"' . (($block['style'] ?? 'solid') === 'outline' ? ' selected' : '') . '>Outline</option></select></label>';
+    }
+    return $html . '</section>';
+}
+
 function stf_edit_page(string $kind, string $slug = '', ?string $error = null): void {
     if (!in_array($kind, ['news', 'events'], true) || $slug && !preg_match('/^[a-z0-9-]+$/', $slug)) { http_response_code(404); exit; }
-    $item = $slug ? stf_entry($kind, $slug) : null;
+    $duplicate = !$slug ? (string)($_GET['duplicate'] ?? '') : '';
+    if ($duplicate !== '' && !preg_match('/^[a-z0-9-]+$/', $duplicate)) { http_response_code(404); exit; }
+    $item = $slug ? stf_entry($kind, $slug) : ($duplicate ? stf_entry($kind, $duplicate) : null);
     if ($slug && !$item) { http_response_code(404); exit; }
+    if ($duplicate && !$item) { http_response_code(404); exit; }
+    if ($duplicate && $item) { $item['title'] = 'Copy of ' . $item['title']; $item['published_at'] = date('Y-m-d'); $item['draft'] = true; }
     $item ??= ['published_at' => date('Y-m-d'), 'draft' => true];
-    $notice = $error ? '<div class="notice error">' . stf_h($error) . '</div>' : '';
+    if ($error && $_SERVER['REQUEST_METHOD'] === 'POST') {
+        foreach (['title', 'summary', 'published_at', 'category', 'cover_alt', 'cover_layout', 'source_url', 'start_date', 'end_date', 'time', 'venue', 'city', 'registration_url'] as $field) {
+            if (isset($_POST[$field]) && is_string($_POST[$field])) { $item[$field] = $_POST[$field]; }
+        }
+        if (isset($_POST['blocks']) && is_array($_POST['blocks'])) { $item['blocks'] = array_values(array_filter($_POST['blocks'], 'is_array')); }
+        $item['show_cover'] = !empty($_POST['show_cover']);
+        $item['show_event_info'] = !empty($_POST['show_event_info']);
+        $item['draft'] = ($_POST['status'] ?? 'draft') !== 'published';
+    }
+    $notice = $error ? '<div class="notice error">' . stf_h($error) . ' Review the fields below. Select image files again before saving.</div>' : '';
     $title = $kind === 'news' ? 'story' : 'event';
     $form = '<form method="post" action="/admin/" enctype="multipart/form-data"><input type="hidden" name="action" value="save"><input type="hidden" name="kind" value="' . $kind . '"><input type="hidden" name="slug" value="' . stf_h($slug) . '">' . stf_csrf();
     $form .= '<div class="panel"><h2>The essentials</h2>' . stf_input('Title', 'title', $item['title'] ?? '', 'text', 'A clear headline that works on archive cards and search results.', true);
@@ -550,9 +739,9 @@ function stf_edit_page(string $kind, string $slug = '', ?string $error = null): 
     if ($kind === 'events') {
         $form .= '<div class="form-grid">' . stf_input('Event start', 'start_date', $item['start_date'] ?? '', 'date', 'Leave blank when the original announcement does not provide a date.') . stf_input('Event end', 'end_date', $item['end_date'] ?? '', 'date') .
             stf_input('Local time', 'time', $item['time'] ?? '', 'text', 'For example, 10:00–18:00') . stf_input('Venue', 'venue', $item['venue'] ?? '') . stf_input('City / country', 'city', $item['city'] ?? '') . stf_input('Registration link', 'registration_url', $item['registration_url'] ?? '', 'url') . '</div>';
+        $form .= '<label class="field checkbox-field"><input type="checkbox" name="show_event_info" value="1"' . (!array_key_exists('show_event_info', $item) || $item['show_event_info'] ? ' checked' : '') . '> Show standard event details below the cover</label>';
     }
-    $form .= '<label class="field">Body content<textarea class="body" name="body" required>' . stf_h($item['body'] ?? '') . '</textarea><small>Use blank lines for paragraphs, ## for headings, - for lists, **bold**, and [link text](https://example.com).</small></label></div>';
-    $form .= '<div class="panel"><h2>Photos & links</h2>';
+    $form .= '</div><div class="panel"><h2>Cover image</h2>';
     if (!empty($item['cover'])) { $form .= '<div class="photo"><img src="' . stf_h(stf_admin_image_url($item['cover'])) . '" alt=""><span class="muted">Current cover photo</span></div>'; }
     $form .= '<label class="field">Cover photo<input type="file" name="cover_file" accept="image/jpeg,image/png,image/webp"><small>JPEG, PNG or WebP; up to 8 MB. Images are converted to WebP.</small></label>' .
         stf_input('Cover photo description', 'cover_alt', $item['cover_alt'] ?? '', 'text', 'Describe the visible photo for accessibility.');
@@ -561,19 +750,23 @@ function stf_edit_page(string $kind, string $slug = '', ?string $error = null): 
     foreach (['auto' => 'Automatic from photo shape', 'wide' => 'Wide photo', 'square' => 'Square artwork', 'poster' => 'Portrait poster'] as $value => $label) {
         $form .= '<option value="' . $value . '"' . ($currentLayout === $value ? ' selected' : '') . '>' . $label . '</option>';
     }
-    $form .= '</select><small>Portrait posters stay fully visible, with event details in a compact strip below.</small></label>';
-    foreach ($item['gallery'] ?? [] as $i => $photo) {
-        $form .= '<div class="photo"><img src="' . stf_h(stf_admin_image_url($photo['path'] ?? '')) . '" alt=""><div class="photo-fields">' .
-            stf_input('Photo description', 'gallery_alt[' . $i . ']', $photo['alt'] ?? '') .
-            stf_input('Caption', 'gallery_caption[' . $i . ']', $photo['caption'] ?? '') .
-            '<label><input type="checkbox" name="gallery_remove[' . $i . ']" value="1"> Remove this photo</label></div></div>';
+    $form .= '</select><small>Portrait posters stay fully visible, with event details below. Click any published image to enlarge it in a lightbox.</small></label>';
+    $form .= '<label class="field checkbox-field"><input type="checkbox" name="show_cover" value="1"' . (!array_key_exists('show_cover', $item) || $item['show_cover'] ? ' checked' : '') . '> Show cover image at the top of the post</label></div>';
+    $form .= '<div class="panel"><h2>Page blocks</h2><p class="lede">Build the story in order. Add text, images, galleries, details or buttons, then move each block up or down.</p><div id="editor-blocks">';
+    foreach (stf_editor_blocks($item) as $i => $block) { $form .= stf_block_editor($block, 'b' . $i); }
+    $form .= '</div><div class="block-add" aria-label="Add content block">';
+    foreach (['text' => '+ Text', 'image' => '+ Image', 'gallery' => '+ Gallery', 'details' => '+ Details', 'button' => '+ Button'] as $type => $label) {
+        $form .= '<button class="button secondary" type="button" data-add-block="' . $type . '">' . $label . '</button>';
     }
-    $form .= '<label class="field">Add gallery photos<input type="file" name="gallery_files[]" accept="image/jpeg,image/png,image/webp" multiple><small>Up to 20 photos total. Save, then review each photo description and caption.</small></label>' .
-        stf_input('Original source link', 'source_url', $item['source_url'] ?? '', 'url', 'Optional link to the original announcement.') . '</div>';
+    $form .= '</div><small class="muted">Images are optional. Each image opens in a lightbox; buttons can link to WhatsApp or any full https URL.</small></div>';
+    $form .= '<div class="panel"><h2>Source</h2>' . stf_input('Original source link', 'source_url', $item['source_url'] ?? '', 'url', 'Optional link to the original announcement.') . '</div>';
+    foreach (['text', 'image', 'gallery', 'details', 'button'] as $type) {
+        $form .= '<template id="block-template-' . $type . '">' . stf_block_editor(['type' => $type], '__ID__') . '</template>';
+    }
     $isDraft = !empty($item['draft']);
     $form .= '<div class="panel"><h2>Visibility</h2><label class="field">Status<select name="status"><option value="draft"' . ($isDraft ? ' selected' : '') . '>Draft — private preview only</option><option value="published"' . (!$isDraft ? ' selected' : '') . '>Published — show on website</option></select></label><button class="button" type="submit">Save ' . $title . ' →</button></div></form>';
     $preview = $slug ? '<a class="button secondary" href="/admin/?action=preview&kind=' . $kind . '&slug=' . rawurlencode($slug) . '" target="_blank" rel="noopener">Preview page ↗</a>' : '';
-    stf_layout(ucfirst($title), '<p class="pill">' . ($slug ? 'Edit' : 'New') . ' ' . $title . '</p><h1>' . ($slug ? 'Edit ' : 'Create a ') . $title . '</h1><p class="lede">A consistent layout is applied automatically to the archive card and detail page.</p>' . $notice . '<div class="actions">' . $preview . '<a class="button secondary" href="/admin/?kind=' . $kind . '">← ' . ($kind === 'news' ? 'News' : 'Events') . '</a></div>' . $form);
+    stf_layout(ucfirst($title), '<p class="pill">' . ($slug ? 'Edit' : ($duplicate ? 'Duplicate' : 'New')) . ' ' . $title . '</p><h1>' . ($slug ? 'Edit ' : 'Create a ') . $title . '</h1><p class="lede">Arrange the content blocks, preview the page, and publish when ready.</p>' . $notice . '<div class="actions">' . $preview . '<a class="button secondary" href="/admin/?kind=' . $kind . '">← ' . ($kind === 'news' ? 'News' : 'Events') . '</a></div>' . $form);
 }
 
 function run_admin(): void {

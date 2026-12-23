@@ -23,11 +23,13 @@ Do not run `prepare_selfhost.py` over an initialized bundle: it refuses to overw
 
 ## Content format
 
-Each entry has a headline, short summary, publication date, body, cover image and accessible image description. News has a category. Events can add dates, time, venue, location and registration link; a date may be left blank when the original announcement does not specify one. Both support up to 20 gallery photos with descriptions/captions and an optional source link. Uploaded images are validated and converted to WebP. The same fields generate the archive card, detail page, search metadata and sitemap entry. A draft is absent from the public pages and sitemap; its preview requires a staff session.
+Each entry has a headline, short summary and publication date. The page editor uses ordered blocks: text, a single image, a gallery, a text details list, or a custom button. Add, remove and move blocks to build the page. A single image can be small, medium or full article width and aligned left, centre or right; a gallery can use two or three columns and contain up to 20 images. Images are optional, and published images open in an in-page lightbox. Each button has editable text, appearance and a full link, including a WhatsApp `https://wa.me/` link. The cover image can also be hidden on the detail page. News has a category; events can add dates, time, venue, location and registration link. The standard event detail strip can be hidden when the author wants to place those details in a text Details block instead. Uploaded images are validated and converted to WebP. A draft is absent from the public pages and sitemap; its preview requires a staff session.
+
+Use **Duplicate** beside an existing story or event to copy its layout and content into a new private draft. Edit the copy, save, preview and publish it. Older posts continue to display through their original body and gallery data; opening one in the editor converts those fields into editable blocks when it is next saved.
 
 The **Cover presentation** setting keeps portrait posters fully visible, with event details below the image. Choose Automatic for new uploads, or select Wide photo, Square artwork, or Portrait poster when you want to control the layout. Gallery images also display without cropping.
 
-The body editor accepts paragraphs, `##` headings, `-` list items, `**bold**`, `*italics*`, and `[link text](https://example.com)`. HTML entered into the body is escaped.
+Text blocks accept paragraphs, `##` headings, `-` list items, `**bold**`, `*italics*`, and `[link text](https://example.com)`. HTML entered into text or details is escaped.
 
 ## Security model
 
