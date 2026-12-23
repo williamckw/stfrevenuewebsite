@@ -84,13 +84,11 @@ def entries(kind):
         if data.get("draft", True):
             continue
         required = ["title", "summary", "published_at", "body"]
-        if kind == "events":
-            required.append("start_date")
         missing = [field for field in required if not data.get(field)]
         if missing:
             raise ValueError(f"{path}: published entry missing {', '.join(missing)}")
         date.fromisoformat(data["published_at"][:10])
-        if kind == "events":
+        if kind == "events" and data.get("start_date"):
             date.fromisoformat(data["start_date"][:10])
         data["kind"] = kind
         data["slug"] = path.stem
@@ -103,7 +101,7 @@ def card(item, depth=0):
     prefix = "../" * depth
     label = "EVENT" if item["kind"] == "events" else h(item.get("category") or "NEWS")
     action = "View event" if item["kind"] == "events" else "Read story"
-    return (f'<a class="archive-card cms-card" data-content-type="{item["kind"]}" href="{prefix}{h(item["url"])}">'
+    return (f'<a class="archive-card cms-card" data-content-type="{item["kind"]}" data-date="{h(item["published_at"])}" href="{prefix}{h(item["url"])}">'
             f'<img src="{h(local_image(item.get("cover"), depth))}" alt="{h(item.get("cover_alt"))}" loading="lazy">'
             f'<div><span>{label}</span><h3>{h(item["title"])}</h3>'
             f'<p>{h(item["summary"])}</p><small>{pretty_day(item["published_at"])}</small><b>{action} ↗</b></div></a>')
@@ -114,10 +112,11 @@ def metadata(item):
     description = item["summary"]
     url = BASE + item["url"]
     image = BASE + local_image(item.get("cover"))
-    schema = {"@context": "https://schema.org", "@type": "Article" if item["kind"] == "news" else "Event",
-              "headline" if item["kind"] == "news" else "name": item["title"],
+    is_event = item["kind"] == "events" and bool(item.get("start_date"))
+    schema = {"@context": "https://schema.org", "@type": "Event" if is_event else "Article",
+              "name" if is_event else "headline": item["title"],
               "description": description, "url": url, "image": image}
-    if item["kind"] == "news":
+    if not is_event:
         schema.update(datePublished=item["published_at"], publisher={"@type": "Organization", "name": "STF Revenue"})
     else:
         schema.update(startDate=item["start_date"])
@@ -153,11 +152,13 @@ def detail(item, related):
     hero_end = template.index('</main>', hero_start) + len('</main>')
     category = "Events" if kind == "events" else (item.get("category") or "News")
     facts = [pretty_day(item["published_at"])]
-    if kind == "events":
+    if kind == "events" and item.get("start_date"):
         dates = pretty_day(item["start_date"])
         if item.get("end_date") and item["end_date"] != item["start_date"]:
             dates += " – " + pretty_day(item["end_date"])
         facts = [dates] + [str(item[key]) for key in ("time", "venue", "city") if item.get(key)]
+    elif kind == "events":
+        facts = ["Published " + pretty_day(item["published_at"])]
     facts_html = "".join(f'<span>{h(fact)}</span>' for fact in facts)
     source = safe_url(item.get("source_url"))
     registration = safe_url(item.get("registration_url"))
@@ -185,16 +186,9 @@ def detail(item, related):
 
 def build():
     news, events = entries("news"), entries("events")
-    legacy_cards = []
     for name, items in (("news", news), ("events", events)):
         page = ROOT / f"{name}.html"
         source = page.read_text()
-        for item in items:
-            old_url = safe_url(item.get("source_url"))
-            if old_url:
-                source = re.sub(r'<a class="archive-card" href="' + re.escape(h(old_url)) + r'">.*?</a>', '', source, flags=re.DOTALL)
-        legacy_cards.extend(card_html.replace('class="archive-card"', f'class="archive-card" data-content-type="{name}"', 1)
-                            for card_html in re.findall(r'<a class="archive-card" href="[^"]+">.*?</a>', source, flags=re.DOTALL))
         page.write_text(source.replace(f"<!-- CMS_{name.upper()} -->", ''.join(card(item) for item in items)))
         folder = ROOT / name
         folder.mkdir(exist_ok=True)
@@ -204,7 +198,7 @@ def build():
             (folder / f'{item["slug"]}.html').write_text(detail(item, [other for other in items if other != item]))
     latest = sorted(news + events, key=lambda item: item["published_at"], reverse=True)
     page = ROOT / "updates.html"
-    page.write_text(page.read_text().replace("<!-- CMS_ALL_POSTS -->", ''.join(card(item) for item in latest) + ''.join(legacy_cards)))
+    page.write_text(page.read_text().replace("<!-- CMS_ALL_POSTS -->", ''.join(card(item) for item in latest)))
     tree = ET.parse(ROOT / "sitemap.xml")
     ns = "http://www.sitemaps.org/schemas/sitemap/0.9"
     for item in latest:

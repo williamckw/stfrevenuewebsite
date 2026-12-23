@@ -50,7 +50,7 @@ mm2h = (
                ("Submission", "STF Revenue checks and submits the application through the authorised process."),
                ("After approval", "Complete bank, health, endorsement and property steps on the required timeline.")]))
     + section("IMPORTANT TO KNOW", "Requirements depend on your category",
-        '<p class="inner-lede">Most current categories include a residential property requirement. Deposit, age, medical, insurance and dependent conditions vary. Review the latest terms with STF Revenue before making financial or property commitments.</p><a class="inner-link" href="https://stfrevenue.com.my/complete-guide-to-malaysia-my-second-home-mm2h-visa-2026/">Read the current STF Revenue guide <span>↗</span></a>', "tinted")
+        '<p class="inner-lede">Most current categories include a residential property requirement. Deposit, age, medical, insurance and dependent conditions vary. Review the latest terms with STF Revenue before making financial or property commitments.</p><a class="inner-link" href="news/wp-1410.html">Read the current STF Revenue guide <span>↗</span></a>', "tinted")
 )
 
 pvip = (
@@ -75,31 +75,11 @@ pvip = (
         '<p class="inner-lede">Financial thresholds, fees and privileges can change. Ask STF Revenue to confirm the current conditions for your situation before making a decision.</p><a class="inner-link" href="https://stfrevenue.com.my/pvip/">View STF Revenue’s PVIP page <span>↗</span></a>', "tinted")
 )
 
-events = section("OUR EVENTS", "Meet us at the conversation", '<p class="inner-lede">Browse STF Revenue’s sessions and roadshows. Check each event page for dates and details.</p><div class="archive-grid"><!-- CMS_EVENTS -->'
-    + ''.join(f'<a class="archive-card" href="{url}"><img src="{image}" alt="" loading="lazy"><div><span>STF REVENUE EVENT</span><h3>{title}</h3><p>{copy}</p><b>View original event ↗</b></div></a>' for title, copy, image, url in [
-        ("Achieve Your Ideal Second Life in Malaysia", "A Japanese-language session about long-term living and investment in Malaysia.", "assets/malaysia-family.webp", "https://stfrevenue.com.my/%E2%9C%A8-%E3%83%9E%E3%83%AC%E3%83%BC%E3%82%B7%E3%82%A2%E3%81%A7%E5%8F%B6%E3%81%88%E3%82%8B%E3%80%81%E7%90%86%E6%83%B3%E3%81%AE%E3%82%BB%E3%82%AB%E3%83%B3%E3%83%89%E3%83%A9%E3%82%A4%E3%83%95-%E2%9C%A8/"),
-        ("MM2H Private Session in Singapore", "A focused conversation about long-stay, investment and business planning.", "assets/business.webp", "https://stfrevenue.com.my/mm2h-malaysia-private-session-in-singapore-for-selected-investors/"),
-        ("MM2H & PVIP Exhibition Surabaya 2026", "An exhibition on Malaysian residency and investment options.", "assets/kl-hero-reference.webp", "https://stfrevenue.com.my/mm2h-pvip-exhibition-surabaya-2026/"),
-        ("Doing Business in Malaysia — Chinese Session", "A Chinese-language guide for overseas founders and investors.", "assets/business.webp", "https://stfrevenue.com.my/%E5%9C%A8%E9%A9%AC%E6%9D%A5%E8%A5%BF%E4%BA%9A%E5%BC%80%E5%B1%95%E4%B8%9A%E5%8A%A1-%E6%B5%B7%E5%A4%96%E4%BA%BA%E5%A3%AB%E5%AE%8C%E6%95%B4%E6%8C%87%E5%8D%97/"),
-        ("Building a Business in Malaysia", "Another Chinese-language discussion about starting and growing a company.", "assets/office.webp", "https://stfrevenue.com.my/%E5%9C%A8%E9%A9%AC%E6%9D%A5%E8%A5%BF%E4%BA%9A%E5%BC%80%E5%B1%95%E4%BA%8B%E4%B8%9A-%E6%B5%B7%E5%A4%96%E4%BA%BA%E5%A3%AB%E5%AE%8C%E6%95%B4%E6%8C%87%E5%8D%97/"),
-        ("Doing Business in Malaysia", "A session for foreign entrepreneurs considering a Malaysian business presence.", "assets/office.webp", "https://stfrevenue.com.my/doing-business-in-malaysia/"),
-        ("Road Show at Desa ParkCity", "One-to-one conversations about relocation and long-term residency.", "assets/malaysia-family.webp", "https://stfrevenue.com.my/road-show-desa-parkcity/"),
-        ("Doing Business in Malaysia — A Complete Guide", "A session on practical considerations for foreign business owners.", "assets/business.webp", "https://stfrevenue.com.my/doing-business-in-malaysia-a-complete-guide-for-foreigners/"),
-        ("Planning Long-Term Residency or Retirement", "A Singapore-based conversation about Malaysia as a long-term base.", "assets/kl-hero-reference.webp", "https://stfrevenue.com.my/considering-long-term-residency-or-retirement-positioning-in-malaysia/"),
-        ("Singapore Business & Residency Session", "Business setup, compliance and residency planning for decision-makers.", "assets/office.webp", "https://stfrevenue.com.my/singapore-based-session-designed-for-business-owners-investor-and-senior-decision-makers-covering-business-setup-structures-compliance-requirements-and-visa-residency-planning-in-malaysia/"),
-    ]) + '</div>')
+events = section("OUR EVENTS", "Meet us at the conversation",
+    '<p class="inner-lede">Browse STF Revenue’s sessions and roadshows. Check each event page for dates and details.</p><div class="archive-grid archive-page-grid"><!-- CMS_EVENTS --></div>')
 
-news = section("NEWS UPDATE", "Stories from STF Revenue", '<p class="inner-lede">Programme explainers, company news and updates from the team.</p><div class="archive-grid"><!-- CMS_NEWS -->'
-    + ''.join(f'<a class="archive-card" href="{url}"><img src="{image}" alt="" loading="lazy"><div><span>{tag}</span><h3>{title}</h3><p>{copy}</p><b>Read original article ↗</b></div></a>' for tag, title, copy, image, url in [
-        ("MM2H GUIDE", "Complete Guide to Malaysia My Second Home Visa 2026", "An overview of categories, requirements and the application process.", "assets/kl-hero-reference.webp", "https://stfrevenue.com.my/complete-guide-to-malaysia-my-second-home-mm2h-visa-2026/"),
-        ("COMPANY NEWS", "STF Revenue’s TRX One-Stop Centre — Chinese Coverage", "Chinese-language coverage of the office opening at The Exchange 106.", "assets/office.webp", "https://stfrevenue.com.my/stf-revenue%E5%9C%A8-trx-%E5%BC%80%E8%AE%BE%E6%96%B0%E7%9A%84%E9%9B%B6%E5%94%AE%E5%8A%9E%E4%BA%8B%E5%A4%84%E4%BD%9C%E4%B8%BA%E4%B8%80%E7%AB%99%E5%BC%8Fmm2h%E4%B8%AD%E5%BF%83-2/"),
-        ("COMPANY NEWS", "TRX One-Stop Centre — Additional Chinese Coverage", "A second Chinese-language report about the centre and its partner network.", "assets/office.webp", "https://stfrevenue.com.my/stf-revenue%E5%9C%A8-trx-%E5%BC%80%E8%AE%BE%E6%96%B0%E7%9A%84%E9%9B%B6%E5%94%AE%E5%8A%9E%E4%BA%8B%E5%A4%84%E4%BD%9C%E4%B8%BA%E4%B8%80%E7%AB%99%E5%BC%8Fmm2h%E4%B8%AD%E5%BF%83/"),
-        ("COMPANY NEWS", "TRX MM2H One-Stop Centre — Malay Coverage", "Malay-language coverage of the TRX centre opening.", "assets/office.webp", "https://stfrevenue.com.my/pusat-sehenti-mm2h-di-trx-perkukuh-daya-tarikan-malaysia-kepada-ekspatriat-diterajui-stf-revenue/"),
-        ("COMPANY NEWS", "Another Look at the TRX Office Opening", "Further coverage of STF Revenue’s one-stop centre.", "assets/office.webp", "https://stfrevenue.com.my/pusat-sehenti-mm2h-di-trx-perkukuh-daya-tarikan-malaysia-kepada-ekspatriat/"),
-        ("COMPANY NEWS", "Enhancing Malaysia’s Expatriate Services", "STF Revenue’s new TRX office as an MM2H one-stop centre.", "assets/office.webp", "https://stfrevenue.com.my/enhancing-malaysias-expatriate-services-stf-revenue-opens-new-trx-office-as-mm2h-one-stop-centre/"),
-        ("COMPANY NEWS", "MM2H One-Stop Centre Strengthens Malaysia’s Appeal", "More reporting on the new TRX location and partner ecosystem.", "assets/property.webp", "https://stfrevenue.com.my/pusat-sehenti-mm2h-di-trx-perkukuh-daya-tarikan-malaysia/"),
-        ("COMPANY NEWS", "STF Revenue Opens TRX MM2H One-Stop Centre", "A new point of contact for international clients in Kuala Lumpur.", "assets/office.webp", "https://stfrevenue.com.my/stf-revenue-opens-malaysias-first-privately-operated-mm2h-one-stop-centre-at-trx/"),
-    ]) + '</div>')
+news = section("NEWS UPDATE", "Stories from STF Revenue",
+    '<p class="inner-lede">Programme explainers, company news and updates from the team.</p><div class="archive-grid archive-page-grid"><!-- CMS_NEWS --></div>')
 
 why = (
     section("WHY MALAYSIA", "A place for every kind of possibility",
@@ -113,7 +93,7 @@ why = (
         '<div class="place-grid"><div><img src="assets/kl-hero-reference.webp" alt="Kuala Lumpur" loading="lazy"><h3>Kuala Lumpur</h3></div><div><img src="assets/malaysia-family.webp" alt="Life in Malaysia" loading="lazy"><h3>Malaysia living</h3></div><div><img src="assets/property.webp" alt="Modern Malaysian residences" loading="lazy"><h3>Property & place</h3></div></div>')
 )
 
-updates = section("NEWS & EVENTS", "Stories and conversations", '<p class="inner-lede">Browse STF Revenue’s news, practical guides and events in Malaysia and beyond.</p><div class="content-tabs" aria-label="Filter News and Events"><button type="button" class="active" data-filter="all" aria-pressed="true">All</button><button type="button" data-filter="news" aria-pressed="false">News</button><button type="button" data-filter="events" aria-pressed="false">Events</button></div><p class="filter-status" id="filter-status" aria-live="polite"></p><div class="archive-grid combined-archive" id="combined-archive"><!-- CMS_ALL_POSTS --></div>')
+updates = section("NEWS & EVENTS", "Stories and conversations", '<p class="inner-lede">Browse STF Revenue’s news, practical guides and events in Malaysia and beyond.</p><div class="archive-toolbar"><div class="content-tabs" role="group" aria-label="Filter News and Events"><button type="button" class="active" data-filter="all" aria-pressed="true">All</button><button type="button" data-filter="news" aria-pressed="false">News</button><button type="button" data-filter="events" aria-pressed="false">Events</button></div><div class="archive-tools"><label class="archive-search">Search posts<input id="post-search" type="search" placeholder="Search stories and events" autocomplete="off"></label><label class="archive-sort">Sort by<select id="post-sort"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="az">Title A–Z</option><option value="za">Title Z–A</option></select></label></div></div><p class="filter-status" id="filter-status" aria-live="polite"></p><div class="archive-grid combined-archive" id="combined-archive"><!-- CMS_ALL_POSTS --></div><p class="archive-empty" id="archive-empty" hidden>No posts match your search. Try another word or category.</p><nav class="archive-pagination" id="archive-pagination" aria-label="Post pages"></nav>')
 
 faq = (
     section("FREQUENTLY ASKED QUESTIONS", "Answers for the next step",
@@ -160,10 +140,10 @@ for key, (title, headline, deck, image, body) in PAGES.items():
 <!-- TRACKING_END -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=combined-1"><link rel="stylesheet" href="subpages.css?v=combined-1"></head>
+<link rel="stylesheet" href="styles.css?v=archive-2"><link rel="stylesheet" href="subpages.css?v=archive-2"></head>
 <body data-page="{key}">{tracking_body()}<a class="skip-link" href="#main">Skip to content</a><header class="header" id="top"><a class="brand" href="index.html" aria-label="STF Revenue home"><img class="brand-logo" src="{LOGO}" alt="STF Revenue (MM2H) Sdn Bhd"></a><nav class="nav" id="main-nav" aria-label="Main navigation">{nav}</nav><span class="language">EN</span><a class="contact-button" href="contact.html">Contact Us</a><button class="menu-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="main-nav"><span></span><span></span><span></span></button></header>
 <main id="main"><section class="inner-hero" style="--hero-image:url('{image}')"><div class="inner-hero-copy"><p class="eyebrow">STF REVENUE <span></span></p><h1>{headline}</h1><p>{deck}</p><a class="btn solid" href="{contact_href}">Book a consultation <span>→</span></a></div></section>{body}<section class="inner-cta"><img class="inner-cta-flower" src="assets/hibiscus-photo.webp" alt="" aria-hidden="true" loading="lazy" decoding="async"><div><p class="eyebrow">YOUR MALAYSIA JOURNEY <span></span></p><h2>Let’s move forward, together.</h2><p>Speak with STF Revenue about the path that fits your plans.</p></div><a class="btn light" href="{contact_href}">Contact our team <span>→</span></a></section></main>
-{FOOTER}<script src="site.js?v=combined-1"></script><script src="subpages.js"></script></body></html>'''
+{FOOTER}<script src="site.js?v=archive-2"></script><script src="subpages.js"></script></body></html>'''
     (ROOT / {"why": "why-malaysia"}.get(key, key)).with_suffix(".html").write_text(html)
 
 build_site_seo()

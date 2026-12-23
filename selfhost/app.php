@@ -162,7 +162,7 @@ function stf_card(array $item, int $depth = 0): string {
     $kind = $item['kind']; $url = str_repeat('../', $depth) . $kind . '/' . $item['slug'] . '.html';
     $label = $kind === 'events' ? 'EVENT' : ($item['category'] ?? 'NEWS');
     $action = $kind === 'events' ? 'View event' : 'Read story';
-    return '<a class="archive-card cms-card" data-content-type="' . $kind . '" href="' . stf_h($url) . '"><img src="' . stf_h(stf_image($item['cover'] ?? '', $depth)) . '" alt="' . stf_h($item['cover_alt'] ?? '') . '" loading="lazy"><div><span>' . stf_h($label) . '</span><h3>' . stf_h($item['title']) . '</h3><p>' . stf_h($item['summary']) . '</p><small>' . stf_h(stf_date($item['published_at'])) . '</small><b>' . $action . ' ↗</b></div></a>';
+    return '<a class="archive-card cms-card" data-content-type="' . $kind . '" data-date="' . stf_h($item['published_at']) . '" href="' . stf_h($url) . '"><img src="' . stf_h(stf_image($item['cover'] ?? '', $depth)) . '" alt="' . stf_h($item['cover_alt'] ?? '') . '" loading="lazy"><div><span>' . stf_h($label) . '</span><h3>' . stf_h($item['title']) . '</h3><p>' . stf_h($item['summary']) . '</p><small>' . stf_h(stf_date($item['published_at'])) . '</small><b>' . $action . ' ↗</b></div></a>';
 }
 
 function stf_write(string $path, string $contents): void {
@@ -178,12 +178,13 @@ function stf_metadata(array $item): string {
     $title = $item['title'] . ' | STF Revenue';
     $url = STF_BASE . $kind . '/' . $item['slug'] . '.html';
     $image = STF_BASE . stf_image($item['cover'] ?? '');
+    $isEvent = $kind === 'events' && !empty($item['start_date']);
     $schema = [
-        '@context' => 'https://schema.org', '@type' => $kind === 'events' ? 'Event' : 'Article',
-        $kind === 'events' ? 'name' : 'headline' => $item['title'],
+        '@context' => 'https://schema.org', '@type' => $isEvent ? 'Event' : 'Article',
+        $isEvent ? 'name' : 'headline' => $item['title'],
         'description' => $item['summary'], 'url' => $url, 'image' => $image,
     ];
-    if ($kind === 'events') {
+    if ($isEvent) {
         $schema['startDate'] = $item['start_date'];
         if (!empty($item['end_date'])) { $schema['endDate'] = $item['end_date']; }
         if (!empty($item['venue']) || !empty($item['city'])) {
@@ -213,11 +214,13 @@ function stf_detail(array $item, array $related = [], bool $preview = false): st
         fn($m) => $m[1] . '="../' . $m[2] . '"', $source);
     $source = str_replace('data-page="' . $kind . '"', 'data-page="updates"', $source);
     $facts = [];
-    if ($kind === 'events') {
+    if ($kind === 'events' && !empty($item['start_date'])) {
         $dates = stf_date($item['start_date']);
         if (!empty($item['end_date']) && $item['end_date'] !== $item['start_date']) { $dates .= ' – ' . stf_date($item['end_date']); }
         $facts[] = $dates;
         foreach (['time', 'venue', 'city'] as $field) { if (!empty($item[$field])) { $facts[] = $item[$field]; } }
+    } elseif ($kind === 'events') {
+        $facts[] = 'Published ' . stf_date($item['published_at']);
     } else { $facts[] = stf_date($item['published_at']); }
     $factHtml = implode('', array_map(fn($x) => '<span>' . stf_h($x) . '</span>', $facts));
     $category = $kind === 'events' ? 'EVENTS' : strtoupper($item['category'] ?? 'NEWS');
@@ -272,22 +275,10 @@ function stf_publish(): void {
             if ($encrypted === false) { throw new RuntimeException('Missing private image: ' . $name); }
             stf_write($publicUploads . '/' . $name, stf_decrypt_bytes($encrypted));
         }
-        $legacyCards = [];
         foreach (['news', 'events'] as $kind) {
             $items = array_values(array_filter($all, fn($x) => $x['kind'] === $kind));
             $archive = file_get_contents(STF_PRIVATE . '/templates/' . $kind . '.html');
             if ($archive === false) { throw new RuntimeException('Archive template missing.'); }
-            foreach ($items as $item) {
-                $old = stf_url($item['source_url'] ?? '');
-                if ($old) {
-                    $pattern = '/<a class="archive-card" href="' . preg_quote(stf_h($old), '/') . '">.*?<\/a>/s';
-                    $archive = preg_replace($pattern, '', $archive);
-                }
-            }
-            preg_match_all('/<a class="archive-card" href="[^"]+">.*?<\/a>/s', $archive, $matches);
-            foreach ($matches[0] as $html) {
-                $legacyCards[] = str_replace('class="archive-card"', 'class="archive-card" data-content-type="' . $kind . '"', $html);
-            }
             $cards = implode('', array_map('stf_card', $items));
             $archive = str_replace('<!-- CMS_' . strtoupper($kind) . ' -->', $cards, $archive);
             $folder = STF_PUBLIC . '/' . $kind;
@@ -302,7 +293,7 @@ function stf_publish(): void {
         }
         $hub = file_get_contents(STF_PRIVATE . '/templates/updates.html');
         if ($hub === false) { throw new RuntimeException('Updates template missing.'); }
-        $cards = implode('', array_map('stf_card', $all)) . implode('', $legacyCards);
+        $cards = implode('', array_map('stf_card', $all));
         stf_write(STF_PUBLIC . '/updates.html', str_replace('<!-- CMS_ALL_POSTS -->', $cards, $hub));
         $xml = new DOMDocument();
         $xml->load(STF_PRIVATE . '/templates/sitemap.xml');
@@ -444,8 +435,11 @@ function stf_save_form(): array {
         if ($data[$required] === '') { throw new InvalidArgumentException("Please complete $required."); }
     }
     if (!stf_date($data['published_at'])) { throw new InvalidArgumentException('Choose a valid publication date.'); }
-    if ($kind === 'events' && (!stf_date($data['start_date']) || $data['end_date'] && !stf_date($data['end_date']))) {
+    if ($kind === 'events' && (($data['start_date'] && !stf_date($data['start_date'])) || ($data['end_date'] && !stf_date($data['end_date'])))) {
         throw new InvalidArgumentException('Choose valid event dates.');
+    }
+    if ($kind === 'events' && $data['end_date'] && !$data['start_date']) {
+        throw new InvalidArgumentException('Add a start date before an end date.');
     }
     if ($kind === 'events' && $data['end_date'] && $data['end_date'] < $data['start_date']) {
         throw new InvalidArgumentException('End date must follow start date.');
@@ -535,7 +529,7 @@ function stf_edit_page(string $kind, string $slug = '', ?string $error = null): 
     if ($kind === 'news') { $form .= stf_input('Category', 'category', $item['category'] ?? '', 'text', 'For example, Company news or MM2H guide.'); }
     $form .= '</div>';
     if ($kind === 'events') {
-        $form .= '<div class="form-grid">' . stf_input('Event start', 'start_date', $item['start_date'] ?? '', 'date', '', true) . stf_input('Event end', 'end_date', $item['end_date'] ?? '', 'date') .
+        $form .= '<div class="form-grid">' . stf_input('Event start', 'start_date', $item['start_date'] ?? '', 'date', 'Leave blank when the original announcement does not provide a date.') . stf_input('Event end', 'end_date', $item['end_date'] ?? '', 'date') .
             stf_input('Local time', 'time', $item['time'] ?? '', 'text', 'For example, 10:00–18:00') . stf_input('Venue', 'venue', $item['venue'] ?? '') . stf_input('City / country', 'city', $item['city'] ?? '') . stf_input('Registration link', 'registration_url', $item['registration_url'] ?? '', 'url') . '</div>';
     }
     $form .= '<label class="field">Body content<textarea class="body" name="body" required>' . stf_h($item['body'] ?? '') . '</textarea><small>Use blank lines for paragraphs, ## for headings, - for lists, **bold**, and [link text](https://example.com).</small></label></div>';

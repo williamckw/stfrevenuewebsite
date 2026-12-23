@@ -39,32 +39,93 @@ if (siteNav) {
 const contentTabs = document.querySelector('.content-tabs');
 if (contentTabs) {
   const buttons = [...contentTabs.querySelectorAll('button[data-filter]')];
-  const cards = [...document.querySelectorAll('.combined-archive [data-content-type]')];
+  const archive = document.querySelector('.combined-archive');
+  const cards = [...archive.querySelectorAll('[data-content-type]')];
   const status = document.querySelector('#filter-status');
-  const valid = ['all', 'news', 'events'];
-  const show = (filter, updateUrl = false) => {
-    if (!valid.includes(filter)) filter = 'all';
+  const empty = document.querySelector('#archive-empty');
+  const pagination = document.querySelector('#archive-pagination');
+  const search = document.querySelector('#post-search');
+  const sort = document.querySelector('#post-sort');
+  const collator = new Intl.Collator(undefined, { sensitivity: 'base' });
+  const pageSize = 12;
+  let currentPage = 1;
+  let filter = 'all';
+  const validFilters = ['all', 'news', 'events'];
+  const validSorts = ['newest', 'oldest', 'az', 'za'];
+  const readUrl = () => {
+    const params = new URLSearchParams(window.location.search);
+    filter = validFilters.includes(params.get('type')) ? params.get('type') : 'all';
+    sort.value = validSorts.includes(params.get('sort')) ? params.get('sort') : 'newest';
+    search.value = params.get('q') || '';
+    currentPage = Math.max(1, Number.parseInt(params.get('page') || '1', 10) || 1);
+  };
+  const writeUrl = () => {
+    const url = new URL(window.location.href);
+    if (filter === 'all') url.searchParams.delete('type');
+    else url.searchParams.set('type', filter);
+    if (sort.value === 'newest') url.searchParams.delete('sort');
+    else url.searchParams.set('sort', sort.value);
+    if (!search.value.trim()) url.searchParams.delete('q');
+    else url.searchParams.set('q', search.value.trim());
+    if (currentPage === 1) url.searchParams.delete('page');
+    else url.searchParams.set('page', String(currentPage));
+    window.history.replaceState(null, '', url);
+  };
+  const pageButton = (label, page, current = false, disabled = false) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.disabled = disabled;
+    if (current) button.setAttribute('aria-current', 'page');
+    button.addEventListener('click', () => { currentPage = page; show(true); });
+    pagination.append(button);
+  };
+  const show = (updateUrl = false) => {
     buttons.forEach(button => {
       const active = button.dataset.filter === filter;
       button.classList.toggle('active', active);
       button.setAttribute('aria-pressed', String(active));
     });
-    let count = 0;
-    cards.forEach(card => {
-      card.hidden = filter !== 'all' && card.dataset.contentType !== filter;
-      if (!card.hidden) count++;
+    const term = search.value.trim().toLocaleLowerCase();
+    const matches = cards.filter(card => {
+      const correctType = filter === 'all' || card.dataset.contentType === filter;
+      return correctType && (!term || card.textContent.toLocaleLowerCase().includes(term));
     });
-    if (status) status.textContent = `Showing ${count} ${filter === 'all' ? 'posts and events' : filter === 'news' ? 'news posts' : 'events'}`;
-    if (updateUrl) {
-      const url = new URL(window.location.href);
-      if (filter === 'all') url.searchParams.delete('type');
-      else url.searchParams.set('type', filter);
-      window.history.replaceState(null, '', url);
+    matches.sort((a, b) => {
+      if (sort.value === 'az' || sort.value === 'za') {
+        const comparison = collator.compare(a.querySelector('h3').textContent, b.querySelector('h3').textContent);
+        return sort.value === 'az' ? comparison : -comparison;
+      }
+      const comparison = a.dataset.date.localeCompare(b.dataset.date);
+      return sort.value === 'oldest' ? comparison : -comparison;
+    });
+    archive.append(...matches);
+    const pages = Math.max(1, Math.ceil(matches.length / pageSize));
+    currentPage = Math.min(currentPage, pages);
+    const start = (currentPage - 1) * pageSize;
+    cards.forEach(card => { card.hidden = true; });
+    matches.slice(start, start + pageSize).forEach(card => { card.hidden = false; });
+    if (status) {
+      status.textContent = matches.length
+        ? `Showing ${start + 1}–${Math.min(start + pageSize, matches.length)} of ${matches.length} ${filter === 'all' ? 'posts' : filter === 'news' ? 'news posts' : 'events'}`
+        : 'No matching posts';
     }
+    empty.hidden = matches.length > 0;
+    pagination.hidden = pages < 2;
+    pagination.replaceChildren();
+    if (pages > 1) {
+      pageButton('Previous', currentPage - 1, false, currentPage === 1);
+      for (let page = 1; page <= pages; page++) pageButton(String(page), page, page === currentPage);
+      pageButton('Next', currentPage + 1, false, currentPage === pages);
+    }
+    if (updateUrl) writeUrl();
   };
-  buttons.forEach(button => button.addEventListener('click', () => show(button.dataset.filter, true)));
-  show(new URLSearchParams(window.location.search).get('type') || 'all');
-  window.addEventListener('popstate', () => show(new URLSearchParams(window.location.search).get('type') || 'all'));
+  buttons.forEach(button => button.addEventListener('click', () => { filter = button.dataset.filter; currentPage = 1; show(true); }));
+  search.addEventListener('input', () => { currentPage = 1; show(true); });
+  sort.addEventListener('change', () => { currentPage = 1; show(true); });
+  window.addEventListener('popstate', () => { readUrl(); show(); });
+  readUrl();
+  show();
 }
 if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObserver' in window) {
   const motionTargets = document.querySelectorAll(
