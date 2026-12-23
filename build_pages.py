@@ -144,7 +144,7 @@ PAGES = {
 }
 
 for key, (title, headline, deck, image, body) in PAGES.items():
-    nav = '<a href="index.html">Home</a><details class="nav-group"><summary>Residency</summary><div class="nav-submenu"><a href="mm2h.html">Malaysia My Second Home</a><a href="pvip.html">Premium Visa Programme</a></div></details><a href="about.html">About STF</a><a href="events.html">Events</a><details class="nav-group"><summary>Resources</summary><div class="nav-submenu"><a href="news.html">News Update</a><a href="why-malaysia.html">Why Malaysia?</a><a href="faq.html">FAQs</a></div></details>'
+    nav = '<a href="index.html">Home</a><a href="mm2h.html">MM2H</a><a href="pvip.html">PVIP</a><a href="about.html">About STF</a><a href="events.html">Events</a><a href="news.html">News &amp; Insights</a><a href="why-malaysia.html">Why Malaysia</a><a href="faq.html">FAQs</a>'
     contact_href = '#contact-form' if key == 'contact' else 'contact.html'
     html = f'''<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

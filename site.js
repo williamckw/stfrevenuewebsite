@@ -4,47 +4,25 @@ if (siteNav) {
   const active = key => pageKey === key ? ' class="active" aria-current="page"' : '';
   siteNav.innerHTML = `
     <a href="index.html"${active('home')}>Home</a>
-    <details class="nav-group${['mm2h', 'pvip'].includes(pageKey) ? ' current' : ''}">
-      <summary>Residency</summary>
-      <div class="nav-submenu">
-        <a href="mm2h.html"${active('mm2h')}>Malaysia My Second Home</a>
-        <a href="pvip.html"${active('pvip')}>Premium Visa Programme</a>
-      </div>
-    </details>
+    <a href="mm2h.html"${active('mm2h')}>MM2H</a>
+    <a href="pvip.html"${active('pvip')}>PVIP</a>
     <a href="about.html"${active('about')}>About STF</a>
     <a href="events.html"${active('events')}>Events</a>
-    <details class="nav-group${['news', 'why', 'faq'].includes(pageKey) ? ' current' : ''}">
-      <summary>Resources</summary>
-      <div class="nav-submenu">
-        <a href="news.html"${active('news')}>News Update</a>
-        <a href="why-malaysia.html"${active('why')}>Why Malaysia?</a>
-        <a href="faq.html"${active('faq')}>FAQs</a>
-      </div>
-    </details>`;
-  const groups = [...siteNav.querySelectorAll('.nav-group')];
+    <a href="news.html"${active('news')}>News &amp; Insights</a>
+    <a href="why-malaysia.html"${active('why')}>Why Malaysia</a>
+    <a href="faq.html"${active('faq')}>FAQs</a>`;
   const siteMenuButton = document.querySelector('.menu-toggle');
   const desktopMenu = window.matchMedia('(min-width: 921px)');
   const closeMenu = () => {
     siteNav.classList.remove('open');
     siteMenuButton.setAttribute('aria-expanded', 'false');
     siteMenuButton.setAttribute('aria-label', 'Open menu');
-    groups.forEach(group => group.open = false);
   };
-  groups.forEach(group => group.addEventListener('toggle', () => {
-    if (group.open) groups.filter(other => other !== group).forEach(other => other.open = false);
-  }));
-  groups.forEach(group => {
-    group.addEventListener('mouseenter', () => { if (desktopMenu.matches) group.open = true; });
-    group.addEventListener('mouseleave', () => {
-      if (desktopMenu.matches && !group.matches(':focus-within')) group.open = false;
-    });
-  });
   siteMenuButton.addEventListener('click', () => {
     const open = siteMenuButton.getAttribute('aria-expanded') !== 'true';
     siteNav.classList.toggle('open', open);
     siteMenuButton.setAttribute('aria-expanded', String(open));
     siteMenuButton.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
-    if (!open) groups.forEach(group => group.open = false);
   });
   siteNav.querySelectorAll('a').forEach(link => link.addEventListener('click', closeMenu));
   desktopMenu.addEventListener('change', closeMenu);
