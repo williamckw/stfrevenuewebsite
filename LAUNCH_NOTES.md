@@ -3,7 +3,7 @@
 ## Implemented in this local build
 
 - Ten redesigned top-level pages plus generated News and Events detail pages, with crawlable HTML links and one primary heading per page.
-- A GitHub-backed Pages CMS editorial schema for News and Events, with draft control, reusable archive/detail formats and a GitHub Actions publishing workflow. See `EDITOR_GUIDE.md`.
+- A self-hosted PHP/SQLite News and Events admin with staff login, draft previews, gallery uploads, encrypted editorial records and reusable archive/detail formats. See `INTERNAL_ADMIN.md`.
 - Unique page titles, descriptions, canonical URLs, Open Graph and X metadata, and truthful Organization/ProfessionalService, WebPage, and relevant Service JSON-LD.
 - Local official logo and favicons, WebP photography, responsive hero images, image dimensions, lazy loading below the fold, and preloaded first-screen images.
 - A photographic hibiscus integrated into the action band on every page, cropped at the edge and faded into the background. The contact button text now describes the action it actually opens.
@@ -32,8 +32,8 @@
 5. **Review business facts.** Confirm current MM2H/PVIP terms, office hours, company claims, event dates and all contact details with STF Revenue before publishing. Office hours were removed from this build because the current site and earlier mockup disagreed.
 6. **Publish privacy information** appropriate to the final analytics, advertising and enquiry setup.
 7. **Measure the deployed URL.** Run PageSpeed Insights for mobile and desktop after deployment, and verify actual Core Web Vitals, server compression, cache headers, redirects, indexability and structured data. A static source audit cannot certify a 100 score or search ranking.
-8. **Submit the deployed sitemap** in Google Search Console and inspect the important URLs. It now includes the ten top-level pages and published CMS entries.
-9. **Activate the editor.** The GitHub Pages source is now GitHub Actions and the first build/deploy succeeded. Sign in to Pages CMS and grant its GitHub App access to this repository. Until that account authorization is completed, the publishing interface is not active. See `EDITOR_GUIDE.md`.
+8. **Submit the deployed sitemap** in Google Search Console and inspect the important URLs. It includes the ten top-level pages and published editorial entries.
+9. **Deploy the internal editor.** GitHub Pages runs only the static preview; it cannot host the PHP login or database. Deploy the self-hosted bundle to PHP hosting, initialize a staff account, and confirm the public pages and admin over HTTPS. See `INTERNAL_ADMIN.md`.
 
 ## Content opportunities after launch
 

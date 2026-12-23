@@ -1,4 +1,4 @@
-"""Render Pages CMS JSON entries into the static STF Revenue site."""
+"""Render editorial JSON entries into the static STF Revenue site."""
 
 from datetime import date
 from html import escape
@@ -132,7 +132,7 @@ def metadata(item):
     data = json.dumps(schema, ensure_ascii=False).replace("<", "\\u003c")
     return f'''<title>{h(title)}</title><meta name="description" content="{h(description)}">
 <meta name="robots" content="index,follow,max-image-preview:large"><link rel="canonical" href="{h(url)}">
-<link rel="icon" type="image/webp" href="../assets/favicon-32.webp" sizes="32x32">
+<link rel="icon" type="image/webp" href="assets/favicon-32.webp" sizes="32x32">
 <meta property="og:type" content="article"><meta property="og:site_name" content="STF Revenue">
 <meta property="og:title" content="{h(title)}"><meta property="og:description" content="{h(description)}">
 <meta property="og:url" content="{h(url)}"><meta property="og:image" content="{h(image)}">
@@ -166,12 +166,18 @@ def detail(item, related):
         actions += f'<a class="btn solid" href="{h(registration)}" rel="noopener noreferrer">Event registration ↗</a>'
     if source:
         actions += f'<a class="post-source" href="{h(source)}" rel="noopener noreferrer">View original announcement ↗</a>'
+    gallery = ''
+    for photo in item.get('gallery', []):
+        caption = f'<figcaption>{h(photo.get("caption"))}</figcaption>' if photo.get('caption') else ''
+        gallery += f'<figure><img src="{h(local_image(photo.get("path"), 1))}" alt="{h(photo.get("alt"))}" loading="lazy">{caption}</figure>'
+    if gallery:
+        gallery = f'<div class="post-gallery">{gallery}</div>'
     related_html = ''.join(card(other, 1) for other in related[:2])
     content = f'''<main id="main" class="post-main"><section class="post-hero"><div class="post-hero-wrap">
 <a class="post-back" href="../{kind}.html">← All {kind}</a><p class="eyebrow red">{h(category.upper())}<span></span></p>
 <h1>{h(item["title"])}</h1><p class="post-deck">{h(item["summary"])}</p><div class="post-facts">{facts_html}</div></div></section>
 <div class="post-cover"><img src="{h(local_image(item.get("cover"), 1))}" alt="{h(item.get("cover_alt"))}"></div>
-<article class="post-content">{markdown(item["body"])}<div class="post-actions">{actions}</div></article>
+<article class="post-content">{markdown(item["body"])}{gallery}<div class="post-actions">{actions}</div></article>
 <section class="inner-section tinted post-related"><div class="inner-wrap"><p class="eyebrow red">KEEP EXPLORING <span></span></p><h2>More from STF Revenue</h2>
 <div class="archive-grid">{related_html}</div><a class="inner-link" href="../updates.html">All news &amp; events <span>→</span></a></div></section></main>'''
     return template[:hero_start] + content + template[hero_end:]

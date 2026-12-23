@@ -1,0 +1,37 @@
+# STF Revenue internal News & Events admin
+
+This is an STF Revenue PHP application. Staff log in at `/admin/`; no hosted CMS or third-party sign-in is involved. It stores stories and events in a private SQLite database, generates the public archive/detail pages, and offers a private preview for drafts.
+
+## Hosting requirements
+
+- A PHP 8.1+ server with `pdo_sqlite`, `sodium`, `gd`, and `fileinfo` enabled.
+- HTTPS for the entire site. The admin rejects ordinary HTTP requests; localhost is allowed only for local testing.
+- A document root you can set to the bundle's `public/` directory. The sibling `private/` directory must **never** be web accessible.
+- Write permission for PHP to `private/`, `private/sessions/`, `private/uploads/`, `public/news/`, `public/events/`, `public/assets/uploads/`, and the public archive/sitemap files.
+
+GitHub Pages cannot run PHP or an authenticated database application. It remains a static preview of the source repository until the public site is deployed to PHP hosting. Posts made through this admin appear directly on the PHP-hosted website, not on the GitHub Pages preview. [GitHub Pages hosting limitation](https://docs.github.com/en/pages/getting-started-with-github-pages/creating-a-github-pages-site).
+
+## Prepare and install
+
+1. From the repository, run `python3 prepare_selfhost.py`. It creates `selfhost_bundle/public/` and `selfhost_bundle/private/` with the website, admin, templates and two existing sample entries.
+2. Upload the bundle so **only** `public/` is the web document root. Put `private/` one directory above it, as packaged. Do not upload the entire repository into the web root.
+3. On the server, run `php private/setup.php yourusername` in a terminal. Enter a strong password when prompted. It creates the encrypted database, imports the sample entries and publishes them.
+4. Open `https://YOUR-DOMAIN/admin/` and sign in. Use **New story** or **New event**. Save as a draft, open **Preview page**, then change status to Published when ready.
+5. Point the domain to the PHP host only after the public site and admin work over HTTPS. Preserve or redirect the old WordPress URLs as described in `LAUNCH_NOTES.md`.
+
+Do not run `prepare_selfhost.py` over an initialized bundle: it refuses to overwrite a private database. On updates, back up `private/content.sqlite`, `private/key.bin` and `private/uploads/` together, then update application code and public templates without replacing those files. Losing the key makes encrypted entries and images unreadable.
+
+## Content format
+
+Each entry has a headline, short summary, publication date, body, cover image and accessible image description. News has a category. Events add dates, time, venue, location and registration link. Both support up to 20 gallery photos with descriptions/captions and an optional source link. Uploaded images are validated and converted to WebP. The same fields generate the archive card, detail page, search metadata and sitemap entry. A draft is absent from the public pages and sitemap; its preview requires a staff session.
+
+The body editor accepts paragraphs, `##` headings, `-` list items, `**bold**`, `*italics*`, and `[link text](https://example.com)`. HTML entered into the body is escaped.
+
+## Security model
+
+- Passwords are one-way hashed with Argon2id where available, otherwise PHP's current default password hash. They are never stored in readable form.
+- Editorial records, including drafts, are encrypted in SQLite with libsodium Secretbox. Uploaded images are also encrypted outside the web root until an entry is published. The key, database and draft images are excluded from Git.
+- Staff sessions use server-side storage, regenerated IDs after login, `HttpOnly` and `SameSite=Strict` cookies, idle/absolute timeouts, CSRF tokens, and login attempt limits.
+- HTTPS encrypts browser traffic in production. Published pages and photos remain public by design so visitors and search engines can read them.
+
+Back up the private database and key securely. Restrict server access to staff and keep PHP and the host updated. The current code supports one or more locally created admin users, but it does not include email password recovery or a team permission hierarchy.
