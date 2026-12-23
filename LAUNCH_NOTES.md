@@ -33,7 +33,7 @@
 6. **Publish privacy information** appropriate to the final analytics, advertising and enquiry setup.
 7. **Measure the deployed URL.** Run PageSpeed Insights for mobile and desktop after deployment, and verify actual Core Web Vitals, server compression, cache headers, redirects, indexability and structured data. A static source audit cannot certify a 100 score or search ranking.
 8. **Submit the deployed sitemap** in Google Search Console and inspect the important URLs. It now includes the ten top-level pages and published CMS entries.
-9. **Activate the editor and workflow.** Sign in to Pages CMS, grant its GitHub App access to this repository, and set GitHub Pages source to GitHub Actions. Until these account steps are completed, the new publishing interface is not active. See `EDITOR_GUIDE.md`.
+9. **Activate the editor.** The GitHub Pages source is now GitHub Actions and the first build/deploy succeeded. Sign in to Pages CMS and grant its GitHub App access to this repository. Until that account authorization is completed, the publishing interface is not active. See `EDITOR_GUIDE.md`.
 
 ## Content opportunities after launch
 
