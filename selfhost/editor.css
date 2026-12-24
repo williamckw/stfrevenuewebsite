@@ -30,8 +30,10 @@
 .floating-preview{position:fixed;right:clamp(15px,2.5vw,34px);top:50%;z-index:30;transform:translateY(-50%);border:1px solid #fff8;border-radius:999px;background:#8f1228;color:#fff;padding:15px 20px;box-shadow:0 12px 30px #4a11284d;font:700 15px system-ui;cursor:pointer;transition:transform .2s,box-shadow .2s,background .2s}
 .floating-preview:hover{transform:translateY(-50%) translateX(-4px);background:#6d0f20;box-shadow:0 16px 36px #4a112866}
 .floating-preview:focus-visible{outline:3px solid #e9ad7a;outline-offset:3px}
+.preview-top{display:none!important;font-size:15px!important}
 .audit-line{margin-top:10px!important;color:#6e5058!important;font-size:13px!important}
 .audit-history{margin-top:9px;color:#6e5058;font-size:13px}
 .audit-history summary{width:max-content;cursor:pointer;color:#8f1228;font-weight:700}
 .audit-history ol{padding-left:20px;margin:8px 0}
-@media(max-width:700px){.editor-block{padding:16px}.block-heading{align-items:flex-start;flex-direction:column}.floating-preview{top:auto;right:15px;bottom:15px;transform:none;padding:12px 17px}.floating-preview:hover{transform:translateY(-3px)}.crop-controls{align-items:flex-start;flex-direction:column}}
+@media(max-width:1450px){.floating-preview{display:none}.preview-top{display:inline-flex!important}}
+@media(max-width:700px){.editor-block{padding:16px}.block-heading{align-items:flex-start;flex-direction:column}.crop-controls{align-items:flex-start;flex-direction:column}}

@@ -1,6 +1,6 @@
-# STF Revenue internal News & Events admin
+# STF Revenue Post Admin
 
-This is an STF Revenue PHP application. Staff log in at `/admin/`; no hosted CMS or third-party sign-in is involved. It stores stories and events in a private SQLite database, generates the public archive/detail pages, and offers a private preview for drafts. The admin has separate News and Events management views. The public `updates.html` page brings every post together with All, News and Events filters, search, sort controls and 12-post pages.
+This is an STF Revenue PHP application. Staff log in at `/post-admin/`; no hosted CMS or third-party sign-in is involved. It stores stories and events in a private SQLite database, generates the public archive/detail pages, and offers a private preview for drafts. The admin has separate News and Events management views. The public `updates.html` page brings every post together with All, News and Events filters, search, sort controls and 12-post pages.
 
 ## Hosting requirements
 
@@ -15,8 +15,8 @@ GitHub Pages cannot run PHP or an authenticated database application. It remains
 
 1. From the repository, run `python3 prepare_selfhost.py`. It creates `selfhost_bundle/public/` and `selfhost_bundle/private/` with the website, admin, templates and the 18 imported News and Events entries. Set `STF_BUNDLE_OUTPUT` to another directory when an initialized local bundle already exists.
 2. Upload the bundle so **only** `public/` is the web document root. On cPanel, its contents can go in `public_html/`, with `private/` next to `public_html/`. Do not upload the entire repository into the web root.
-3. On the server, run `php private/setup.php yourusername` in a terminal. Enter a strong password when prompted. It creates the encrypted database, imports the 18 entries and publishes them.
-4. Open `https://YOUR-DOMAIN/admin/` and sign in. Use **New story** or **New event**. Save as a draft, open **Preview page**, then change status to Published when ready.
+3. On the server, run `php private/setup.php` in a terminal. This creates the `postadmin` login and prompts for a strong password. Pass another username as an argument to add a staff login. It creates the encrypted database, imports the 18 entries and publishes them.
+4. Open `https://YOUR-DOMAIN/post-admin/` and sign in. Use **New story** or **New event**. Save as a draft, open **Preview page**, then change status to Published when ready. The old `/admin/` address redirects to Post Admin.
 5. Point the domain to the PHP host only after the public site and admin work over HTTPS. Preserve or redirect the old WordPress URLs as described in `LAUNCH_NOTES.md`.
 
 Do not run `prepare_selfhost.py` over an initialized bundle: it refuses to overwrite a private database. On updates, back up `private/content.sqlite`, `private/key.bin` and `private/uploads/` together, then update application code and public templates without replacing those files. Losing the key makes encrypted entries and images unreadable.

@@ -6,7 +6,7 @@ require __DIR__ . '/app.php';
 foreach (['pdo_sqlite', 'sodium', 'gd', 'fileinfo'] as $extension) {
     if (!extension_loaded($extension)) { fwrite(STDERR, "PHP extension required: $extension\n"); exit(1); }
 }
-$username = $argv[1] ?? 'admin';
+$username = $argv[1] ?? 'postadmin';
 if (!preg_match('/^[a-zA-Z0-9_.-]{3,40}$/', $username)) { fwrite(STDERR, "Username must be 3–40 letters, numbers, _, . or -.\n"); exit(1); }
 if (!is_file(STF_PRIVATE . '/key.bin')) {
     file_put_contents(STF_PRIVATE . '/key.bin', random_bytes(SODIUM_CRYPTO_SECRETBOX_KEYBYTES));
@@ -45,4 +45,4 @@ if ($count === 0) {
     }
 }
 stf_publish();
-fwrite(STDOUT, "Admin ready. Serve public/ over HTTPS and open /admin/.\n");
+fwrite(STDOUT, "Post Admin ready. Serve public/ over HTTPS and open /post-admin/.\n");

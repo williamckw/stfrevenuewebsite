@@ -23,10 +23,12 @@ def main():
     public = BUNDLE / "public"
     private = BUNDLE / "private"
     shutil.copytree(ROOT / "dist", public)
+    (public / "post-admin").mkdir()
     (public / "admin").mkdir()
+    shutil.copy2(ROOT / "selfhost" / "index.php", public / "post-admin" / "index.php")
+    shutil.copy2(ROOT / "selfhost" / "editor.js", public / "post-admin" / "editor.js")
+    shutil.copy2(ROOT / "selfhost" / "editor.css", public / "post-admin" / "editor.css")
     shutil.copy2(ROOT / "selfhost" / "index.php", public / "admin" / "index.php")
-    shutil.copy2(ROOT / "selfhost" / "editor.js", public / "admin" / "editor.js")
-    shutil.copy2(ROOT / "selfhost" / "editor.css", public / "admin" / "editor.css")
     (private / "templates").mkdir(parents=True)
     for name, source in templates.items():
         (private / "templates" / f"{name}.html").write_text(source)

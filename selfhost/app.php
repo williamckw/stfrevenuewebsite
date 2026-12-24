@@ -67,7 +67,7 @@ function stf_private_image_name(string $path): string {
 
 function stf_admin_image_url(string $path): string {
     $name = stf_private_image_name($path);
-    return $name ? '/admin/?action=image&name=' . rawurlencode($name) : '/' . stf_image($path);
+    return $name ? '/post-admin/?action=image&name=' . rawurlencode($name) : '/' . stf_image($path);
 }
 
 function stf_entries(?string $kind = null, bool $publishedOnly = false): array {
@@ -350,7 +350,7 @@ function stf_detail(array $item, array $related = [], bool $preview = false): st
         $source = str_replace('<meta name="robots" content="index,follow,max-image-preview:large">', '<meta name="robots" content="noindex,nofollow">', $source);
         $source = str_replace('<main id="main" class="post-main">', '<main id="main" class="post-main"><div class="preview-banner">Private preview · Visible to signed-in staff only</div>', $source);
         $source = preg_replace_callback('/(src|href|data-lightbox-src)="\.\.\/assets\/uploads\/(editor-[a-f0-9]{24}\.webp)"/',
-            fn($m) => $m[1] . '="/admin/?action=image&amp;name=' . $m[2] . '"', $source);
+            fn($m) => $m[1] . '="/post-admin/?action=image&amp;name=' . $m[2] . '"', $source);
     }
     return $source;
 }
@@ -489,7 +489,7 @@ function stf_start_session(): void {
     ini_set('session.save_path', STF_PRIVATE . '/sessions');
     session_name('STFADMIN');
     session_set_cookie_params([
-        'lifetime' => 0, 'path' => '/admin', 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+        'lifetime' => 0, 'path' => '/post-admin', 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
         'httponly' => true, 'samesite' => 'Strict',
     ]);
     session_start();
@@ -728,17 +728,17 @@ function stf_save_form(bool $persist = true): array {
 }
 
 function stf_layout(string $title, string $body, bool $signedIn = true): void {
-    $nav = $signedIn ? '<nav><a href="/admin/">Dashboard</a><a href="/admin/?action=edit&kind=news">New story</a><a href="/admin/?action=edit&kind=events">New event</a><a href="/updates.html" target="_blank" rel="noopener">View website ↗</a><form method="post" action="/admin/"><input type="hidden" name="action" value="logout">' . stf_csrf() . '<button class="text-button">Log out</button></form></nav>' : '';
-    echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>' . stf_h($title) . ' | STF Revenue Admin</title><link rel="stylesheet" href="/admin/editor.css"><style>
+    $nav = $signedIn ? '<nav><a href="/post-admin/">Dashboard</a><a href="/post-admin/?action=edit&kind=news">New story</a><a href="/post-admin/?action=edit&kind=events">New event</a><a href="/updates.html" target="_blank" rel="noopener">View website ↗</a><form method="post" action="/post-admin/"><input type="hidden" name="action" value="logout">' . stf_csrf() . '<button class="text-button">Log out</button></form></nav>' : '';
+    echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>' . stf_h($title) . ' | STF Revenue Post Admin</title><link rel="stylesheet" href="/post-admin/editor.css"><style>
     :root{--red:#8f1228;--ink:#281b1e;--line:#e8d9d6;--bg:#faf6f3}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}a{color:var(--red);text-decoration:none}a:hover{text-decoration:underline}header{background:#fff;border-bottom:1px solid var(--line);padding:18px clamp(20px,4vw,60px);display:flex;align-items:center;justify-content:space-between;gap:30px;flex-wrap:wrap}header img{width:145px;height:auto}nav{display:flex;align-items:center;gap:22px;flex-wrap:wrap;font-size:14px;font-weight:600}nav form{margin:0}.text-button{background:none;border:0;color:var(--red);font:inherit;cursor:pointer}main{max-width:1160px;margin:55px auto 100px;padding:0 24px}h1,h2{font-family:Georgia,serif;line-height:1.07;letter-spacing:-.025em}h1{font-size:clamp(43px,5vw,65px);margin:0 0 14px}h2{font-size:30px}.lede{color:#6e5b5f;max-width:700px;margin:0 0 36px}.panel{background:#fff;border:1px solid var(--line);border-radius:22px;padding:clamp(24px,3vw,42px);box-shadow:0 15px 35px #32141b0b;margin-bottom:25px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}.row{display:grid;grid-template-columns:1fr auto;gap:20px;align-items:center;border-top:1px solid var(--line);padding:22px 0}.row h3{margin:0 0 5px;font:600 25px/1.18 Georgia,serif}.row p{margin:0;color:#6e5b5f;font-size:14px}.pill{display:inline-block;background:#f7e9e9;color:var(--red);border-radius:99px;padding:5px 11px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}.pill.draft{background:#f1eeeb;color:#6e5b5f}.button{display:inline-block;border:0;background:var(--red);color:#fff;padding:12px 21px;border-radius:99px;font:600 14px system-ui;cursor:pointer;white-space:nowrap}.button:hover{background:#68101e;text-decoration:none}.button.secondary{background:#fff;color:var(--red);border:1px solid var(--red)}.actions{display:flex;gap:10px;flex-wrap:wrap;margin:25px 0}.admin-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 24px;padding:5px;background:#f4e9e6;border-radius:999px;width:max-content;max-width:100%}.admin-tabs a{padding:9px 19px;border-radius:999px;font-size:14px;font-weight:700;white-space:nowrap}.admin-tabs a.active{background:var(--red);color:#fff;box-shadow:0 5px 15px #5e112124}.field{display:block;margin-bottom:21px;font-size:14px;font-weight:700}.field input,.field textarea,.field select{display:block;margin-top:8px;width:100%;padding:13px 14px;border:1px solid #d6c6c3;border-radius:9px;background:#fffdfa;color:var(--ink);font:16px/1.5 system-ui}.field textarea{min-height:115px;resize:vertical}.field textarea.body{min-height:340px}.field small{display:block;color:#806d70;font-weight:400;margin-top:6px}.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 22px}.notice{padding:15px 18px;border-radius:10px;background:#f5e8dd;color:#6a342a;margin-bottom:24px}.notice.error{background:#ffe8e8;color:#8e1026}.photo{display:flex;gap:18px;align-items:center;padding:15px 0;border-top:1px solid var(--line)}.photo img{width:135px;height:90px;object-fit:cover;border-radius:8px}.photo-fields{flex:1}.muted{color:#74666a}.login{max-width:520px;margin:10vh auto}.login h1{font-size:50px}.preview-banner{position:sticky;top:0;z-index:50;background:#8f1228;color:#fff;text-align:center;padding:12px;font:700 14px system-ui}@media(max-width:700px){main{margin:35px auto 70px}.grid,.form-grid{grid-template-columns:1fr}.row{grid-template-columns:1fr}.photo{align-items:flex-start;flex-direction:column}.photo img{width:100%;height:180px}}
-    </style></head><body><header><a href="/admin/"><img src="/assets/stf-logo.webp" alt="STF Revenue"></a>' . $nav . '</header><main>' . $body . '</main>' . ($signedIn ? '<script src="/admin/editor.js" defer></script>' : '') . '</body></html>';
+    </style></head><body><header><a href="/post-admin/"><img src="/assets/stf-logo.webp" alt="STF Revenue"></a>' . $nav . '</header><main>' . $body . '</main>' . ($signedIn ? '<script src="/post-admin/editor.js" defer></script>' : '') . '</body></html>';
 }
 
 function stf_login_page(?string $error = null): void {
     $message = $error ? '<div class="notice error">' . stf_h($error) . '</div>' : '';
-    stf_layout('Sign in', '<div class="login"><p class="pill">Private editor</p><h1>Welcome back.</h1><p class="lede">Sign in to manage STF Revenue news and events.</p>' . $message .
-        '<form class="panel" method="post" action="/admin/"><input type="hidden" name="action" value="login">' . stf_csrf() .
-        '<label class="field">Username<input name="username" autocomplete="username" required></label><label class="field">Password<input type="password" name="password" autocomplete="current-password" required></label><button class="button" type="submit">Sign in →</button></form></div>', false);
+    stf_layout('Post Admin sign in', '<div class="login"><p class="pill">STF Revenue · Post Admin</p><h1>Manage your posts.</h1><p class="lede">Sign in to create and update STF Revenue news and events.</p>' . $message .
+        '<form class="panel" method="post" action="/post-admin/"><input type="hidden" name="action" value="login">' . stf_csrf() .
+        '<label class="field">Username<input name="username" autocomplete="username" placeholder="postadmin or staff username" required></label><label class="field">Password<input type="password" name="password" autocomplete="current-password" required></label><button class="button" type="submit">Sign in →</button></form></div>', false);
 }
 
 function stf_dashboard(string $kind = 'news'): void {
@@ -749,9 +749,9 @@ function stf_dashboard(string $kind = 'news'): void {
     $rows = '';
     foreach (stf_entries($kind) as $item) {
         $draft = !empty($item['draft']);
-        $edit = '/admin/?action=edit&kind=' . $kind . '&slug=' . rawurlencode($item['slug']);
-        $preview = '/admin/?action=preview&kind=' . $kind . '&slug=' . rawurlencode($item['slug']);
-        $copy = '/admin/?action=edit&kind=' . $kind . '&duplicate=' . rawurlencode($item['slug']);
+        $edit = '/post-admin/?action=edit&kind=' . $kind . '&slug=' . rawurlencode($item['slug']);
+        $preview = '/post-admin/?action=preview&kind=' . $kind . '&slug=' . rawurlencode($item['slug']);
+        $copy = '/post-admin/?action=edit&kind=' . $kind . '&duplicate=' . rawurlencode($item['slug']);
         $record = '<p class="audit-line">Created by ' . stf_h($item['created_by'] ?? 'Imported') . ' · Published by ' . stf_h(($item['published_by'] ?? '') ?: ($draft ? '—' : 'Imported')) . ' · Last edited by ' . stf_h($item['updated_by'] ?? '—') . '</p>';
         $history = '';
         foreach (array_reverse($item['history'] ?? []) as $entry) {
@@ -761,9 +761,9 @@ function stf_dashboard(string $kind = 'news'): void {
         $rows .= '<div class="row"><div><span class="pill' . ($draft ? ' draft' : '') . '">' . ($draft ? 'Draft' : 'Published') . '</span><h3>' . stf_h($item['title']) . '</h3><p>' . stf_h(stf_date($item['published_at'] ?? '')) . ' · ' . stf_h($item['summary'] ?? '') . '</p>' . $record . '</div><div class="actions"><a class="button secondary" href="' . stf_h($preview) . '" target="_blank" rel="noopener">Preview</a><a class="button secondary" href="' . stf_h($copy) . '">Duplicate</a><a class="button" href="' . stf_h($edit) . '">Edit</a></div></div>';
     }
     if ($rows === '') { $rows = '<p class="muted">No entries yet.</p>'; }
-    $tabs = '<div class="admin-tabs" aria-label="Manage content"><a href="/admin/?kind=news"' . ($kind === 'news' ? ' class="active" aria-current="page"' : '') . '>News & Insights</a><a href="/admin/?kind=events"' . ($kind === 'events' ? ' class="active" aria-current="page"' : '') . '>Events</a></div>';
+    $tabs = '<div class="admin-tabs" aria-label="Manage content"><a href="/post-admin/?kind=news"' . ($kind === 'news' ? ' class="active" aria-current="page"' : '') . '>News & Insights</a><a href="/post-admin/?kind=events"' . ($kind === 'events' ? ' class="active" aria-current="page"' : '') . '>Events</a></div>';
     $new = $kind === 'news' ? 'New story' : 'New event';
-    stf_layout($label, '<p class="pill">STF Revenue content studio</p><h1>' . $label . '</h1><p class="lede">Manage ' . ($kind === 'news' ? 'stories and insights' : 'events') . ' here. Preview each page before publishing to the website.</p>' . $notice . $tabs . '<div class="actions"><a class="button" href="/admin/?action=edit&kind=' . $kind . '">+ ' . $new . '</a></div><section class="panel"><h2>' . ($kind === 'news' ? 'Stories' : 'Event entries') . '</h2>' . $rows . '</section>');
+    stf_layout($label, '<p class="pill">STF Revenue Post Admin</p><h1>' . $label . '</h1><p class="lede">Manage ' . ($kind === 'news' ? 'stories and insights' : 'events') . ' here. Preview each page before publishing to the website.</p>' . $notice . $tabs . '<div class="actions"><a class="button" href="/post-admin/?action=edit&kind=' . $kind . '">+ ' . $new . '</a></div><section class="panel"><h2>' . ($kind === 'news' ? 'Stories' : 'Event entries') . '</h2>' . $rows . '</section>');
 }
 
 function stf_input(string $label, string $name, string $value = '', string $type = 'text', string $help = '', bool $required = false): string {
@@ -850,7 +850,7 @@ function stf_edit_page(string $kind, string $slug = '', ?string $error = null): 
     }
     $notice = $error ? '<div class="notice error">' . stf_h($error) . ' Review the fields below. Select image files again before saving.</div>' : '';
     $title = $kind === 'news' ? 'story' : 'event';
-    $form = '<form id="post-editor-form" method="post" action="/admin/" enctype="multipart/form-data"><input type="hidden" name="action" value="save"><input type="hidden" name="kind" value="' . $kind . '"><input type="hidden" name="slug" value="' . stf_h($slug) . '">' . stf_csrf();
+    $form = '<form id="post-editor-form" method="post" action="/post-admin/" enctype="multipart/form-data"><input type="hidden" name="action" value="save"><input type="hidden" name="kind" value="' . $kind . '"><input type="hidden" name="slug" value="' . stf_h($slug) . '">' . stf_csrf();
     $form .= '<div class="panel"><h2>The essentials</h2>' . stf_input('Title', 'title', $item['title'] ?? '', 'text', 'A clear headline that works on archive cards and search results.', true);
     $form .= '<label class="field">Short summary<textarea name="summary" rows="3" required>' . stf_h($item['summary'] ?? '') . '</textarea><small>One or two sentences. This also becomes the search description.</small></label>';
     $form .= '<div class="form-grid">' . stf_input('Publication date', 'published_at', $item['published_at'] ?? '', 'date', '', true);
@@ -891,9 +891,10 @@ function stf_edit_page(string $kind, string $slug = '', ?string $error = null): 
         $form .= '<template id="block-template-' . $type . '">' . stf_block_editor(['type' => $type], '__ID__') . '</template>';
     }
     $isDraft = !empty($item['draft']);
-    $form .= '<div class="panel"><h2>Visibility</h2><label class="field">Status<select name="status"><option value="draft"' . ($isDraft ? ' selected' : '') . '>Draft — private preview only</option><option value="published"' . (!$isDraft ? ' selected' : '') . '>Published — show on website</option></select></label><button class="button" type="submit">Save ' . $title . ' →</button></div><button class="floating-preview" type="submit" formaction="/admin/?action=preview_form" formtarget="_blank" title="Preview current changes without publishing">Preview ↗</button></form>';
-    $preview = $slug ? '<a class="button secondary" href="/admin/?action=preview&kind=' . $kind . '&slug=' . rawurlencode($slug) . '" target="_blank" rel="noopener">View saved version ↗</a>' : '';
-    stf_layout(ucfirst($title), '<p class="pill">' . ($slug ? 'Edit' : ($duplicate ? 'Duplicate' : 'New')) . ' ' . $title . '</p><h1>' . ($slug ? 'Edit ' : 'Create a ') . $title . '</h1><p class="lede">Arrange the content blocks, preview the page, and publish when ready.</p>' . $notice . '<div class="actions">' . $preview . '<a class="button secondary" href="/admin/?kind=' . $kind . '">← ' . ($kind === 'news' ? 'News' : 'Events') . '</a></div>' . $form);
+    $form .= '<div class="panel"><h2>Visibility</h2><label class="field">Status<select name="status"><option value="draft"' . ($isDraft ? ' selected' : '') . '>Draft — private preview only</option><option value="published"' . (!$isDraft ? ' selected' : '') . '>Published — show on website</option></select></label><button class="button" type="submit">Save ' . $title . ' →</button></div><button class="floating-preview" type="submit" formaction="/post-admin/?action=preview_form" formtarget="_blank" title="Preview current changes without publishing">Preview ↗</button></form>';
+    $preview = '<button class="button secondary preview-top" form="post-editor-form" type="submit" formaction="/post-admin/?action=preview_form" formtarget="_blank">Preview current changes ↗</button>';
+    if ($slug) { $preview .= '<a class="button secondary" href="/post-admin/?action=preview&kind=' . $kind . '&slug=' . rawurlencode($slug) . '" target="_blank" rel="noopener">View saved version ↗</a>'; }
+    stf_layout(ucfirst($title), '<p class="pill">' . ($slug ? 'Edit' : ($duplicate ? 'Duplicate' : 'New')) . ' ' . $title . '</p><h1>' . ($slug ? 'Edit ' : 'Create a ') . $title . '</h1><p class="lede">Arrange the content blocks, preview the page, and publish when ready.</p>' . $notice . '<div class="actions">' . $preview . '<a class="button secondary" href="/post-admin/?kind=' . $kind . '">← ' . ($kind === 'news' ? 'News' : 'Events') . '</a></div>' . $form);
 }
 
 function stf_cleanup_preview_uploads(): void {
@@ -924,23 +925,23 @@ function run_admin(): void {
         stf_check_csrf();
         if ($action === 'login') {
             if (stf_login(trim((string)($_POST['username'] ?? '')), (string)($_POST['password'] ?? ''))) {
-                header('Location: /admin/', true, 303); exit;
+                header('Location: /post-admin/', true, 303); exit;
             }
             stf_login_page('Sign-in failed. Check your details or wait 15 minutes after repeated attempts.'); return;
         }
-        if (empty($_SESSION['user'])) { header('Location: /admin/', true, 303); exit; }
+        if (empty($_SESSION['user'])) { header('Location: /post-admin/', true, 303); exit; }
         if ($action === 'logout') {
             stf_cleanup_preview_uploads();
             $_SESSION = []; session_destroy();
-            setcookie('STFADMIN', '', ['expires' => time() - 3600, 'path' => '/admin', 'secure' => !empty($_SERVER['HTTPS']), 'httponly' => true, 'samesite' => 'Strict']);
-            header('Location: /admin/', true, 303); exit;
+            setcookie('STFADMIN', '', ['expires' => time() - 3600, 'path' => '/post-admin', 'secure' => !empty($_SERVER['HTTPS']), 'httponly' => true, 'samesite' => 'Strict']);
+            header('Location: /post-admin/', true, 303); exit;
         }
         if ($action === 'save') {
             try {
                 [$kind, $slug] = stf_save_form();
                 stf_cleanup_preview_uploads();
                 $_SESSION['flash'] = 'Saved successfully. Preview the page or continue editing.';
-                header('Location: /admin/?action=edit&kind=' . $kind . '&slug=' . rawurlencode($slug), true, 303); exit;
+                header('Location: /post-admin/?action=edit&kind=' . $kind . '&slug=' . rawurlencode($slug), true, 303); exit;
             } catch (Throwable $error) {
                 stf_edit_page((string)($_POST['kind'] ?? 'news'), (string)($_POST['slug'] ?? ''), $error->getMessage()); return;
             }

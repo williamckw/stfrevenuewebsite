@@ -1,5 +1,5 @@
 const pageKey = document.body.dataset.page || 'home';
-const navPrefix = /\/(?:news|events)\/[^/]+\.html$/.test(window.location.pathname) || window.location.pathname.startsWith('/admin/') ? '../' : '';
+const navPrefix = /\/(?:news|events)\/[^/]+\.html$/.test(window.location.pathname) || /^\/(?:post-admin|admin)\//.test(window.location.pathname) ? '../' : '';
 const siteNav = document.querySelector('.nav');
 if (siteNav) {
   const active = key => pageKey === key ? ' class="active" aria-current="page"' : '';
