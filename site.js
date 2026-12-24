@@ -5,39 +5,14 @@ if (siteNav) {
   const active = key => pageKey === key ? ' class="active" aria-current="page"' : '';
   siteNav.innerHTML = `
     <a href="${navPrefix}index.html"${active('home')}>Home</a>
+    <a href="${navPrefix}about.html"${active('about')}>About Us</a>
     <a href="${navPrefix}mm2h.html"${active('mm2h')}>MM2H</a>
     <a href="${navPrefix}pvip.html"${active('pvip')}>PVIP</a>
-    <a href="${navPrefix}about.html"${active('about')}>About STF</a>
     <a href="${navPrefix}updates.html"${active('updates')}>News &amp; Events</a>
     <a href="${navPrefix}why-malaysia.html"${active('why')}>Why Malaysia</a>
     <a href="${navPrefix}faq.html"${active('faq')}>FAQs</a>`;
-  const navNext = document.createElement('button');
-  navNext.type = 'button';
-  navNext.className = 'nav-next';
-  navNext.setAttribute('aria-controls', 'main-nav');
-  navNext.setAttribute('aria-label', 'Show next menu items');
-  navNext.innerHTML = '<span aria-hidden="true">→</span>';
-  navNext.hidden = true;
-  siteNav.after(navNext);
-  const updateNavNext = () => {
-    const overflow = window.innerWidth >= 921 && siteNav.scrollWidth > siteNav.clientWidth + 2;
-    siteNav.classList.toggle('has-overflow', overflow);
-    navNext.hidden = !overflow;
-    if (overflow) {
-      const atEnd = siteNav.scrollLeft + siteNav.clientWidth >= siteNav.scrollWidth - 4;
-      navNext.setAttribute('aria-label', atEnd ? 'Back to first menu items' : 'Show next menu items');
-      navNext.querySelector('span').textContent = atEnd ? '←' : '→';
-    }
-  };
-  navNext.addEventListener('click', () => {
-    const atEnd = siteNav.scrollLeft + siteNav.clientWidth >= siteNav.scrollWidth - 4;
-    siteNav.scrollTo({left: atEnd ? 0 : siteNav.scrollLeft + siteNav.clientWidth * .7, behavior: 'smooth'});
-  });
-  siteNav.addEventListener('scroll', updateNavNext, {passive: true});
-  window.addEventListener('resize', updateNavNext, {passive: true});
-  updateNavNext();
   const siteMenuButton = document.querySelector('.menu-toggle');
-  const desktopMenu = window.matchMedia('(min-width: 921px)');
+  const desktopMenu = window.matchMedia('(min-width: 1251px)');
   const closeMenu = () => {
     siteNav.classList.remove('open');
     siteMenuButton.setAttribute('aria-expanded', 'false');
@@ -58,6 +33,18 @@ if (siteNav) {
     if (event.key === 'Escape') {
       closeMenu();
       if (!desktopMenu.matches) siteMenuButton.focus();
+    }
+  });
+}
+const languagePicker = document.querySelector('.language-picker');
+if (languagePicker) {
+  document.addEventListener('click', event => {
+    if (!languagePicker.contains(event.target)) languagePicker.open = false;
+  });
+  languagePicker.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+      languagePicker.open = false;
+      languagePicker.querySelector('summary').focus();
     }
   });
 }

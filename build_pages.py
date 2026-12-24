@@ -127,7 +127,8 @@ PAGES = {
 }
 
 for key, (title, headline, deck, image, body) in PAGES.items():
-    nav = '<a href="index.html">Home</a><a href="mm2h.html">MM2H</a><a href="pvip.html">PVIP</a><a href="about.html">About STF</a><a href="updates.html">News &amp; Events</a><a href="why-malaysia.html">Why Malaysia</a><a href="faq.html">FAQs</a>'
+    nav = '<a href="index.html">Home</a><a href="about.html">About Us</a><a href="mm2h.html">MM2H</a><a href="pvip.html">PVIP</a><a href="updates.html">News &amp; Events</a><a href="why-malaysia.html">Why Malaysia</a><a href="faq.html">FAQs</a>'
+    language_picker = '<details class="language-picker"><summary aria-label="Select language"><svg class="icon language-globe" viewBox="0 0 24 24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2c-6 5-6 15 0 20m0-20c6 5 6 15 0 20"/></svg><span>EN</span><svg class="icon nav-chevron" viewBox="0 0 24 24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="m6 9 6 6 6-6"/></svg></summary><div class="language-menu"><span aria-current="true">English <small>Current language</small></span><p>More languages coming soon</p></div></details>'
     contact_href = '#contact-form' if key == 'contact' else 'contact.html'
     html = f'''<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -140,10 +141,10 @@ for key, (title, headline, deck, image, body) in PAGES.items():
 <!-- TRACKING_END -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=nav-1"><link rel="stylesheet" href="subpages.css?v=nav-1"></head>
-<body data-page="{key}">{tracking_body()}<a class="skip-link" href="#main">Skip to content</a><header class="header" id="top"><a class="brand" href="index.html" aria-label="STF Revenue home"><img class="brand-logo" src="{LOGO}" alt="STF Revenue (MM2H) Sdn Bhd"></a><nav class="nav" id="main-nav" aria-label="Main navigation">{nav}</nav><span class="language">EN</span><a class="contact-button" href="contact.html">Contact Us</a><button class="menu-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="main-nav"><span></span><span></span><span></span></button></header>
+<link rel="stylesheet" href="styles.css?v=nav-2"><link rel="stylesheet" href="subpages.css?v=nav-2"></head>
+<body data-page="{key}">{tracking_body()}<a class="skip-link" href="#main">Skip to content</a><header class="header" id="top"><a class="brand" href="index.html" aria-label="STF Revenue home"><img class="brand-logo" src="{LOGO}" alt="STF Revenue (MM2H) Sdn Bhd"></a><nav class="nav" id="main-nav" aria-label="Main navigation">{nav}</nav>{language_picker}<a class="contact-button" href="contact.html">Contact Us</a><button class="menu-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="main-nav"><span></span><span></span><span></span></button></header>
 <main id="main"><section class="inner-hero" style="--hero-image:url('{image}')"><div class="inner-hero-copy"><p class="eyebrow">STF REVENUE <span></span></p><h1>{headline}</h1><p>{deck}</p><a class="btn solid" href="{contact_href}">Book a consultation <span>→</span></a></div></section>{body}<section class="inner-cta"><img class="inner-cta-flower" src="assets/hibiscus-photo.webp" alt="" aria-hidden="true" loading="lazy" decoding="async"><div><p class="eyebrow">YOUR MALAYSIA JOURNEY <span></span></p><h2>Let’s move forward, together.</h2><p>Speak with STF Revenue about the path that fits your plans.</p></div><a class="btn light" href="{contact_href}">Contact our team <span>→</span></a></section></main>
-{FOOTER}<script src="site.js?v=nav-1"></script><script src="subpages.js?v=nav-1"></script></body></html>'''
+{FOOTER}<script src="site.js?v=nav-2"></script><script src="subpages.js?v=nav-2"></script></body></html>'''
     (ROOT / {"why": "why-malaysia"}.get(key, key)).with_suffix(".html").write_text(html)
 
 build_site_seo()
