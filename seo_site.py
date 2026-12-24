@@ -56,11 +56,13 @@ PAGES = {
 
 IMAGE_SIZES = {
     "business.webp": (1122, 1402), "consultation.webp": (1122, 1402),
-    "hibiscus-photo.webp": (1312, 1199), "kl-hero-mobile.webp": (941, 1672),
+    "hibiscus-photo.webp": (900, 822), "kl-hero-mobile.webp": (941, 1672),
     "kl-hero-reference.webp": (1672, 941), "malaysia-family-mobile.webp": (941, 1672),
     "malaysia-family.webp": (1122, 1402), "office.webp": (1672, 941),
     "property-mobile.webp": (941, 1672), "property.webp": (1122, 1402),
     "residency-consultation.webp": (1122, 1402),
+    "property-card.webp": (760, 950), "malaysia-family-card.webp": (760, 950),
+    "office-home.webp": (1300, 732),
     "stf-logo.webp": (300, 134),
 }
 

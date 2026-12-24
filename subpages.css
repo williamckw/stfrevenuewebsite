@@ -308,6 +308,8 @@
   left: -90px;
   bottom: -80px;
   width: clamp(330px, 27vw, 390px);
+  height: auto;
+  aspect-ratio: 900 / 822;
   opacity: .78;
   transform: rotate(-9deg);
   pointer-events: none;

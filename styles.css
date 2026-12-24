@@ -925,6 +925,33 @@ h1 em, h2 em, h3 em, .section-intro h2 em { font-style: normal; font-weight: 600
 @media (max-width: 540px) { .language-picker { display: none; } }
 @media (prefers-reduced-motion: reduce) { .language-menu { animation: none; } }
 
+/* Keep the carousel markers visually small while giving each one a full touch target. */
+.dots { gap: 0; bottom: 32px; }
+.dots button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+}
+.dots button::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border: 1px solid #fff;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px #0006;
+}
+.dots button.active { background: transparent; outline: 0; }
+.dots button.active::before { background: var(--red); outline: 2px solid #fff; outline-offset: 1px; }
+.dots button:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+@media (max-width: 540px) { .dots { left: 22px; bottom: 18px; } }
+
 /* Give the partner labels room before the mobile layout takes over. */
 @media (min-width: 761px) and (max-width: 1100px) {
   .ecosystem-items { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 20px; }
