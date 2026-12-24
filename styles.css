@@ -843,14 +843,15 @@ h1 em, h2 em, h3 em, .section-intro h2 em { font-style: normal; font-weight: 600
 .language-picker summary:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; border-radius: 6px; }
 .language-menu {
   position: absolute; top: calc(100% + 7px); right: 0; z-index: 40;
-  min-width: 225px; padding: 15px 17px;
+  min-width: 265px; padding: 15px 17px;
   border: 1px solid #eadbd6; border-radius: 14px;
   background: #fffdfb; box-shadow: 0 15px 35px #32131b24;
   animation: submenu-enter .2s ease both;
 }
 .language-menu > span { display: flex; justify-content: space-between; gap: 14px; color: var(--red); font-size: 13px; font-weight: 700; }
 .language-menu small { color: #806c6e; font-size: 11px; font-weight: 400; }
-.language-menu p { margin-top: 10px; padding-top: 10px; border-top: 1px solid #eee3df; color: #736265; font-size: 11px; line-height: 1.4; }
+.language-menu > span + span { margin-top: 10px; padding-top: 10px; border-top: 1px solid #eee3df; }
+.language-menu .language-option { color: #736265; font-size: 12px; font-weight: 500; }
 
 @media (min-width: 1251px) {
   .header, .header.scrolled {
