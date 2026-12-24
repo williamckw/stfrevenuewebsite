@@ -1,11 +1,11 @@
 """Render editorial JSON entries into the static STF Revenue site."""
 
-from datetime import date
+from datetime import date, datetime, timezone, timedelta
 from html import escape
 import json
 from pathlib import Path
 import re
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlsplit, urlunsplit, parse_qsl, urlencode
 from xml.etree import ElementTree as ET
 
 from seo_site import BASE, GOOGLE_ADS_ID, GOOGLE_TAG_ID, GTM_ID
@@ -24,6 +24,45 @@ def safe_url(value):
     if parsed.scheme in {"https", "http"} and parsed.netloc:
         return value
     return ""
+
+
+def category_label(item):
+    categories = item.get("categories")
+    if not isinstance(categories, list):
+        categories = [item.get("category", "")]
+    names = [str(name).strip() for name in categories if str(name).strip()]
+    return " · ".join(names[:3]) or "NEWS"
+
+
+def button_icon(name):
+    paths = {
+        "whatsapp": '<path d="M20.5 11.8a8.5 8.5 0 0 1-12.4 7.5L3 20.7l1.4-5A8.5 8.5 0 1 1 20.5 11.8Z"/><path d="M8.4 8.2c.2-.4.4-.5.7-.5h.5l.7 1.8-.5.8c.5 1 1.3 1.8 2.3 2.3l.8-.5 1.8.7v.6c0 .3-.1.5-.5.7-1 .5-2.8-.1-4.3-1.6-1.5-1.5-2.1-3.3-1.5-4.3Z"/>',
+        "instagram": '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".7" fill="currentColor" stroke="none"/>',
+        "facebook": '<path d="M14.5 21v-8h2.7l.4-3h-3.1V8.1c0-.9.3-1.5 1.6-1.5H18V3.9c-.4-.1-1.6-.2-2.8-.2-2.8 0-4.7 1.7-4.7 4.8V10H8v3h2.5v8"/>',
+        "calendar": '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18M8 14h3M8 17h3"/>',
+        "link": '<path d="M10 13a5 5 0 0 0 7 .2l2-2a5 5 0 0 0-7.1-7.1l-1.1 1.1M14 11a5 5 0 0 0-7-.2l-2 2a5 5 0 0 0 7.1 7.1l1.1-1.1"/>',
+        "email": '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/>',
+    }
+    return (f'<svg class="post-button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{paths[name]}</svg>') if name in paths else ""
+
+
+def button_expiry(value):
+    try:
+        return datetime.strptime(value, "%Y-%m-%dT%H:%M").replace(tzinfo=timezone(timedelta(hours=8))) if value else None
+    except (TypeError, ValueError):
+        return None
+
+
+def button_url(block, title):
+    url = safe_url(block.get("url"))
+    if not url or block.get("icon") != "whatsapp":
+        return url
+    parts = urlsplit(url)
+    if (parts.hostname or "").lower() not in {"wa.me", "api.whatsapp.com"}:
+        return url
+    query = dict(parse_qsl(parts.query))
+    query["text"] = str(block.get("message") or "").strip() or title
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query), parts.fragment))
 
 
 def local_image(value, depth=0):
@@ -123,11 +162,16 @@ def render_blocks(item):
                 title = h(block.get("title") or "Details")
                 result.append(f'<section class="post-block post-custom-details"><h2>{title}</h2><dl>{"".join(rows)}</dl></section>')
         elif kind == "button":
-            url = safe_url(block.get("url"))
+            url = button_url(block, item.get("title", ""))
             if url and block.get("label"):
                 style = "outline" if block.get("style") == "outline" else "solid"
-                result.append(f'<div class="post-block post-button-block"><a class="btn {style}" '
-                              f'href="{h(url)}" target="_blank" rel="noopener noreferrer">{h(block["label"])} ↗</a></div>')
+                content = button_icon(block.get("icon")) + f'<span>{h(block["label"])}</span>'
+                expiry = button_expiry(block.get("expires_at"))
+                if expiry and expiry <= datetime.now(timezone.utc):
+                    result.append(f'<div class="post-block post-button-block"><span class="btn {style} post-button-expired" aria-disabled="true">{content} · Closed</span></div>')
+                else:
+                    expires = f' data-button-expires="{h(expiry.isoformat())}"' if expiry else ""
+                    result.append(f'<div class="post-block post-button-block"><a class="btn {style}" href="{h(url)}" target="_blank" rel="noopener noreferrer"{expires}>{content}</a></div>')
     return "".join(result)
 
 
@@ -155,10 +199,10 @@ def entries(kind):
 
 def card(item, depth=0):
     prefix = "../" * depth
-    label = "EVENT" if item["kind"] == "events" else h(item.get("category") or "NEWS")
+    label = "EVENT" if item["kind"] == "events" else h(category_label(item))
     action = "View event" if item["kind"] == "events" else "Read story"
     return (f'<a class="archive-card cms-card" data-content-type="{item["kind"]}" data-date="{h(item["published_at"])}" href="{prefix}{h(item["url"])}">'
-            f'<img src="{h(local_image(item.get("cover"), depth))}" alt="{h(item.get("cover_alt"))}" loading="lazy">'
+            f'<img src="{h(local_image(item.get("cover_card") or item.get("cover"), depth))}" alt="{h(item.get("cover_alt"))}" loading="lazy">'
             f'<div><span>{label}</span><h3>{h(item["title"])}</h3>'
             f'<p>{h(item["summary"])}</p><small>{pretty_day(item["published_at"])}</small><b>{action} ↗</b></div></a>')
 
@@ -206,7 +250,7 @@ def detail(item, related):
     template = template.replace('data-page="news"', 'data-page="updates"').replace('data-page="events"', 'data-page="updates"')
     hero_start = template.index('<main id="main">')
     hero_end = template.index('</main>', hero_start) + len('</main>')
-    category = "Events" if kind == "events" else (item.get("category") or "News")
+    category = "Events" if kind == "events" else category_label(item)
     layout = item.get("cover_layout", "wide")
     if layout not in {"poster", "square", "wide"}:
         layout = "wide"

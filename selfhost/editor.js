@@ -30,3 +30,135 @@ if (blockList) {
     }
   });
 }
+
+const categoryEditor = document.querySelector('#category-editor');
+const categoryInput = document.querySelector('#category-input');
+if (categoryEditor && categoryInput) {
+  const addCategory = () => {
+    const name = categoryInput.value.trim();
+    if (!name) return true;
+    const existing = [...categoryEditor.querySelectorAll('.category-chip input')];
+    if (existing.some(input => input.value.toLowerCase() === name.toLowerCase())) {
+      categoryInput.value = '';
+      return true;
+    }
+    if (existing.length >= 8) {
+      categoryInput.setCustomValidity('Use up to eight categories.');
+      categoryInput.reportValidity();
+      return false;
+    }
+    const chip = document.createElement('span');
+    chip.className = 'category-chip';
+    chip.append(document.createTextNode(name));
+    const hidden = document.createElement('input');
+    hidden.type = 'hidden'; hidden.name = 'categories[]'; hidden.value = name;
+    chip.append(hidden);
+    const remove = document.createElement('button');
+    remove.type = 'button'; remove.dataset.removeCategory = '';
+    remove.setAttribute('aria-label', `Remove ${name}`);
+    remove.textContent = '×';
+    chip.append(remove);
+    categoryEditor.insertBefore(chip, categoryInput);
+    categoryInput.value = '';
+    return true;
+  };
+  categoryInput.addEventListener('input', () => categoryInput.setCustomValidity(''));
+  categoryInput.addEventListener('keydown', event => {
+    if (event.key === 'Enter' || event.key === ',') {
+      event.preventDefault();
+      addCategory();
+    }
+  });
+  categoryEditor.addEventListener('click', event => {
+    if (event.target.matches('[data-remove-category]')) event.target.closest('.category-chip').remove();
+  });
+  categoryEditor.addEventListener('focusout', event => {
+    if (event.target === categoryInput) addCategory();
+  });
+  document.querySelector('#post-editor-form')?.addEventListener('submit', event => {
+    if (!addCategory()) event.preventDefault();
+  });
+}
+
+const cropRoot = document.querySelector('[data-cover-crop]');
+const postForm = document.querySelector('#post-editor-form');
+if (cropRoot && postForm) {
+  const canvas = cropRoot.querySelector('canvas');
+  const ctx = canvas.getContext('2d');
+  const zoomInput = cropRoot.querySelector('[data-crop-zoom]');
+  const cropFile = cropRoot.querySelector('[data-cover-crop-file]');
+  const originalFile = postForm.querySelector('[name="cover_file"]');
+  let image = null;
+  let imageReady = Promise.resolve();
+  let zoom = 1, panX = 0, panY = 0, dirty = false, pointer = null;
+  const loadImage = src => {
+    imageReady = new Promise(resolve => {
+      const next = new Image();
+      next.onload = () => {
+        image = next; zoom = 1;
+        const scale = Math.max(1200 / image.naturalWidth, 750 / image.naturalHeight);
+        panX = (1200 - image.naturalWidth * scale) / 2;
+        panY = (750 - image.naturalHeight * scale) / 2;
+        zoomInput.value = '1'; cropRoot.classList.add('has-image');
+        draw(); resolve();
+      };
+      next.onerror = () => resolve();
+      next.src = src;
+    });
+    return imageReady;
+  };
+  const draw = () => {
+    if (!image) return;
+    const scale = Math.max(1200 / image.naturalWidth, 750 / image.naturalHeight) * zoom;
+    const w = image.naturalWidth * scale, h = image.naturalHeight * scale;
+    panX = Math.max(1200 - w, Math.min(0, panX));
+    panY = Math.max(750 - h, Math.min(0, panY));
+    ctx.clearRect(0, 0, 1200, 750);
+    ctx.drawImage(image, panX, panY, w, h);
+  };
+  if (cropRoot.dataset.source) loadImage(cropRoot.dataset.source);
+  let objectUrl = '';
+  originalFile.addEventListener('change', () => {
+    const file = originalFile.files?.[0];
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+    if (file) { dirty = true; objectUrl = URL.createObjectURL(file); loadImage(objectUrl); }
+  });
+  zoomInput.addEventListener('input', () => {
+    if (!image) return;
+    const nextZoom = Number(zoomInput.value);
+    const ratio = nextZoom / zoom;
+    panX = 600 - (600 - panX) * ratio;
+    panY = 375 - (375 - panY) * ratio;
+    zoom = nextZoom; dirty = true; draw();
+  });
+  canvas.addEventListener('pointerdown', event => {
+    if (!image) return;
+    pointer = {x: event.clientX, y: event.clientY, panX, panY};
+    canvas.setPointerCapture(event.pointerId);
+  });
+  canvas.addEventListener('pointermove', event => {
+    if (!pointer) return;
+    const bounds = canvas.getBoundingClientRect();
+    panX = pointer.panX + (event.clientX - pointer.x) * 1200 / bounds.width;
+    panY = pointer.panY + (event.clientY - pointer.y) * 750 / bounds.height;
+    dirty = true; draw();
+  });
+  canvas.addEventListener('pointerup', () => { pointer = null; });
+  canvas.addEventListener('pointercancel', () => { pointer = null; });
+  postForm.addEventListener('submit', async event => {
+    if (event.defaultPrevented) return;
+    if (!dirty) return;
+    event.preventDefault();
+    const submitter = event.submitter;
+    await imageReady;
+    if (!image) { window.alert('Please choose a valid cover image.'); return; }
+    draw();
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', 0.82));
+    if (!blob) { window.alert('Could not prepare the cover image.'); return; }
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([blob], 'cover-card.webp', {type: 'image/webp'}));
+    cropFile.files = transfer.files;
+    dirty = false;
+    postForm.requestSubmit(submitter);
+  });
+}

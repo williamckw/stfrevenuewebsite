@@ -33,3 +33,13 @@ if (document.querySelector('.post-image-trigger')) {
     lightbox.showModal();
   });
 }
+
+document.querySelectorAll('[data-button-expires]').forEach(button => {
+  if (Date.now() < Date.parse(button.dataset.buttonExpires)) return;
+  const closed = document.createElement('span');
+  closed.className = `${button.className} post-button-expired`;
+  closed.setAttribute('aria-disabled', 'true');
+  closed.innerHTML = button.innerHTML;
+  closed.append(' · Closed');
+  button.replaceWith(closed);
+});
