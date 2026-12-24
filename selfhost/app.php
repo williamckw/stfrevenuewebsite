@@ -275,29 +275,38 @@ function stf_metadata(array $item): string {
     $url = STF_BASE . $kind . '/' . $item['slug'] . '.html';
     $image = STF_BASE . stf_image($item['cover'] ?? '');
     $isEvent = $kind === 'events' && !empty($item['start_date']);
+    $organization = ['@type' => 'Organization', 'name' => 'STF Revenue (MM2H) Sdn Bhd', 'url' => STF_BASE];
     $schema = [
         '@context' => 'https://schema.org', '@type' => $isEvent ? 'Event' : 'Article',
         $isEvent ? 'name' : 'headline' => $item['title'],
-        'description' => $item['summary'], 'url' => $url, 'image' => $image,
+        'description' => $item['summary'], 'url' => $url, 'image' => $image, 'mainEntityOfPage' => $url,
     ];
     if ($isEvent) {
         $schema['startDate'] = $item['start_date'];
+        $schema['organizer'] = $organization;
         if (!empty($item['end_date'])) { $schema['endDate'] = $item['end_date']; }
         if (!empty($item['venue']) || !empty($item['city'])) {
             $schema['location'] = ['@type' => 'Place', 'name' => $item['venue'] ?: $item['city'], 'address' => $item['city'] ?? ''];
         }
     } else {
         $schema['datePublished'] = $item['published_at'];
-        $schema['publisher'] = ['@type' => 'Organization', 'name' => 'STF Revenue'];
+        $schema['dateModified'] = $item['updated_at'] ?? $item['published_at'];
+        $schema['author'] = $organization;
+        $schema['publisher'] = $organization;
     }
+    $breadcrumb = ['@context' => 'https://schema.org', '@type' => 'BreadcrumbList', 'itemListElement' => [
+        ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => STF_BASE],
+        ['@type' => 'ListItem', 'position' => 2, 'name' => 'News & Events', 'item' => STF_BASE . 'updates.html'],
+        ['@type' => 'ListItem', 'position' => 3, 'name' => $item['title'], 'item' => $url],
+    ]];
     return '<title>' . stf_h($title) . '</title><meta name="description" content="' . stf_h($item['summary']) . '">' .
         '<meta name="robots" content="index,follow,max-image-preview:large"><link rel="canonical" href="' . stf_h($url) . '">' .
         '<link rel="icon" type="image/webp" href="assets/favicon-32.webp" sizes="32x32">' .
         '<meta property="og:type" content="article"><meta property="og:site_name" content="STF Revenue">' .
         '<meta property="og:title" content="' . stf_h($title) . '"><meta property="og:description" content="' . stf_h($item['summary']) . '">' .
-        '<meta property="og:url" content="' . stf_h($url) . '"><meta property="og:image" content="' . stf_h($image) . '">' .
-        '<meta name="twitter:card" content="summary_large_image"><script type="application/ld+json">' .
-        json_encode($schema, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_THROW_ON_ERROR) . '</script>';
+        '<meta property="og:url" content="' . stf_h($url) . '"><meta property="og:image" content="' . stf_h($image) . '"><meta property="og:image:alt" content="' . stf_h($item['cover_alt'] ?? $item['title']) . '">' .
+        '<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="' . stf_h($title) . '"><meta name="twitter:description" content="' . stf_h($item['summary']) . '"><meta name="twitter:image" content="' . stf_h($image) . '"><script type="application/ld+json">' .
+        json_encode([$schema, $breadcrumb], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_THROW_ON_ERROR) . '</script>';
 }
 
 function stf_detail(array $item, array $related = [], bool $preview = false): string {

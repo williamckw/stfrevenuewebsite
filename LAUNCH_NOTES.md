@@ -8,7 +8,7 @@
 - Local official logo and favicons, WebP photography, responsive hero images, image dimensions, lazy loading below the fold, and preloaded first-screen images.
 - A photographic hibiscus integrated into the action band on every page, cropped at the edge and faded into the background. The contact button text now describes the action it actually opens.
 - `sitemap.xml` and `robots.txt` for the planned `https://stfrevenue.com.my/` deployment.
-- Existing public-site Google tag `GT-WPTK7777`, Google Ads tag `AW-4447030903`, and Tag Manager container `GTM-M55KPXHM` are carried over. Contact, phone, email and WhatsApp clicks have GA event names; opening an email draft is tracked separately from a completed lead.
+- Google Analytics 4, Google Ads and Tag Manager have one configurable integration point in `site_settings.json`. Tracking is disabled until STF Revenue enters its own IDs. Contact, phone, email and WhatsApp clicks have event names; opening an email draft is tracked separately from a completed lead. See `SEO_SETUP.md`.
 - No `meta keywords` tag or separate AI-search file was added: Google's search guidance does not use `meta keywords`, and AI search relies on accessible, useful page content and standard search foundations.
 
 ## Required before replacing the live site
@@ -28,7 +28,7 @@
 
 2. **Keep or migrate article and event detail URLs.** Most legacy Events and News cards still link to live WordPress articles. Two short example entries now have new detail pages, but full historical articles have not been migrated. Replacing WordPress without preserving old URLs would break existing links and search traffic.
 3. **Connect a real enquiry endpoint.** The current contact form opens an email draft; it does not confirm delivery. A form backend or CRM endpoint plus a success state is needed for reliable lead capture and Google Ads conversion measurement. A conversion ID alone is insufficient; the specific conversion label/action must also be configured.
-4. **Check tag destinations.** In Tag Assistant and the account dashboards, confirm the existing Google tag reaches the intended GA4 property and Ads account, check for duplicate pageviews from the Google tag and GTM, and configure the desired conversion actions. The public IDs were taken from the current site, but account settings are not visible from this repository.
+4. **Enter and check tag destinations.** Add STF Revenue’s verified IDs to `site_settings.json` and rebuild. In Tag Assistant and the account dashboards, confirm that pageviews reach the intended GA4 property and Ads account without duplicates, and configure the desired conversion actions. See `SEO_SETUP.md`.
 5. **Review business facts.** Confirm current MM2H/PVIP terms, office hours, company claims, event dates and all contact details with STF Revenue before publishing. Office hours were removed from this build because the current site and earlier mockup disagreed.
 6. **Publish privacy information** appropriate to the final analytics, advertising and enquiry setup.
 7. **Measure the deployed URL.** Run PageSpeed Insights for mobile and desktop after deployment, and verify actual Core Web Vitals, server compression, cache headers, redirects, indexability and structured data. A static source audit cannot certify a 100 score or search ranking.

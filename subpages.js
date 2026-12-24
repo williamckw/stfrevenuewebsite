@@ -8,6 +8,7 @@ if (contactForm) {
     if (!contactForm.reportValidity()) return;
     const values = Object.fromEntries(new FormData(contactForm).entries());
     if (typeof window.gtag === 'function') window.gtag('event', 'email_draft_open');
+    else if (Array.isArray(window.dataLayer)) window.dataLayer.push({ event: 'email_draft_open' });
     const subject = `STF Revenue inquiry: ${values.interest}`;
     const body = `Name: ${values.name}\nEmail: ${values.email}\nPhone: ${values.phone}\nInterested in: ${values.interest}\n\n${values.message}`;
     location.href = `mailto:mm2h@stfgroup.com.my?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;

@@ -8,7 +8,7 @@ import re
 from urllib.parse import urlparse, urlsplit, urlunsplit, parse_qsl, urlencode
 from xml.etree import ElementTree as ET
 
-from seo_site import BASE, GOOGLE_ADS_ID, GOOGLE_TAG_ID, GTM_ID
+from seo_site import BASE
 
 ROOT = Path(__file__).parent
 PROJECT_PREFIX = "/stfrevenuewebsite/"
@@ -213,13 +213,17 @@ def metadata(item):
     url = BASE + item["url"]
     image = BASE + local_image(item.get("cover"))
     is_event = item["kind"] == "events" and bool(item.get("start_date"))
+    organization = {"@type": "Organization", "name": "STF Revenue (MM2H) Sdn Bhd", "url": BASE}
     schema = {"@context": "https://schema.org", "@type": "Event" if is_event else "Article",
               "name" if is_event else "headline": item["title"],
-              "description": description, "url": url, "image": image}
+              "description": description, "url": url, "image": image,
+              "mainEntityOfPage": url}
     if not is_event:
-        schema.update(datePublished=item["published_at"], publisher={"@type": "Organization", "name": "STF Revenue"})
+        schema.update(datePublished=item["published_at"], dateModified=item.get("updated_at") or item["published_at"],
+                      author=organization, publisher=organization)
     else:
         schema.update(startDate=item["start_date"])
+        schema["organizer"] = organization
         if item.get("end_date"):
             schema["endDate"] = item["end_date"]
         if item.get("venue") or item.get("city"):
@@ -228,14 +232,19 @@ def metadata(item):
         end = item.get("end_date") or item["start_date"]
         if date.fromisoformat(end[:10]) >= date.today():
             schema["eventStatus"] = "https://schema.org/EventScheduled"
-    data = json.dumps(schema, ensure_ascii=False).replace("<", "\\u003c")
+    breadcrumb = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
+        {"@type": "ListItem", "position": 1, "name": "Home", "item": BASE},
+        {"@type": "ListItem", "position": 2, "name": "News & Events", "item": BASE + "updates.html"},
+        {"@type": "ListItem", "position": 3, "name": item["title"], "item": url},
+    ]}
+    data = json.dumps([schema, breadcrumb], ensure_ascii=False).replace("<", "\\u003c")
     return f'''<title>{h(title)}</title><meta name="description" content="{h(description)}">
 <meta name="robots" content="index,follow,max-image-preview:large"><link rel="canonical" href="{h(url)}">
 <link rel="icon" type="image/webp" href="assets/favicon-32.webp" sizes="32x32">
 <meta property="og:type" content="article"><meta property="og:site_name" content="STF Revenue">
 <meta property="og:title" content="{h(title)}"><meta property="og:description" content="{h(description)}">
-<meta property="og:url" content="{h(url)}"><meta property="og:image" content="{h(image)}">
-<meta name="twitter:card" content="summary_large_image"><script type="application/ld+json">{data}</script>'''
+<meta property="og:url" content="{h(url)}"><meta property="og:image" content="{h(image)}"><meta property="og:image:alt" content="{h(item.get('cover_alt') or item['title'])}">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{h(title)}"><meta name="twitter:description" content="{h(description)}"><meta name="twitter:image" content="{h(image)}"><script type="application/ld+json">{data}</script>'''
 
 
 def detail(item, related):

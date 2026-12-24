@@ -9,11 +9,16 @@ from xml.etree.ElementTree import Element, SubElement, tostring
 ROOT = Path(__file__).parent
 BASE = "https://stfrevenue.com.my/"
 LOGO = BASE + "assets/stf-logo.webp"
-# IDs already present on the current stfrevenue.com.my site (Google Site Kit).
-# Recheck destinations in the owner's Google accounts before launch.
-GOOGLE_TAG_ID = "GT-WPTK7777"
-GOOGLE_ADS_ID = "AW-4447030903"
-GTM_ID = "GTM-M55KPXHM"
+SETTINGS = json.loads((ROOT / "site_settings.json").read_text())
+GOOGLE_TAG_ID = SETTINGS.get("ga4_measurement_id", "").strip()
+GOOGLE_ADS_ID = SETTINGS.get("google_ads_id", "").strip()
+GTM_ID = SETTINGS.get("google_tag_manager_id", "").strip()
+GOOGLE_SITE_VERIFICATION = SETTINGS.get("google_site_verification", "").strip()
+for value, pattern in ((GOOGLE_TAG_ID, r"G-[A-Z0-9]+"),
+                       (GOOGLE_ADS_ID, r"AW-[0-9]+"),
+                       (GTM_ID, r"GTM-[A-Z0-9]+")):
+    if value and not re.fullmatch(pattern, value):
+        raise ValueError(f"Invalid Google ID in site_settings.json: {value}")
 
 # One primary search topic per page; the visible page copy must support it.
 PAGES = {
@@ -92,7 +97,7 @@ def seo_block(key):
     data = json.dumps({"@context": "https://schema.org", "@graph": graph},
                       ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     e = lambda value: escape(value, quote=True)
-    return "\n".join([
+    tags = [
         '<meta name="theme-color" content="#930d24">',
         f"<title>{e(title)}</title>",
         f'<meta name="description" content="{e(description)}">',
@@ -113,23 +118,30 @@ def seo_block(key):
         f'<meta name="twitter:description" content="{e(description)}">',
         f'<meta name="twitter:image" content="{e(image_url)}">',
         f'<script type="application/ld+json">{data}</script>',
-    ])
+    ]
+    if GOOGLE_SITE_VERIFICATION:
+        tags.append(f'<meta name="google-site-verification" content="{e(GOOGLE_SITE_VERIFICATION)}">')
+    return "\n".join(tags)
 
 
 def tracking_head():
-    return f'''<script async src="https://www.googletagmanager.com/gtag/js?id={GOOGLE_TAG_ID}"></script>
+    if GTM_ID:
+        return f'''<script>(function(w,d,s,l,i){{w[l]=w[l]||[];w[l].push({{'gtm.start':new Date().getTime(),event:'gtm.js'}});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);}})(window,document,'script','dataLayer','{GTM_ID}');</script>'''
+    destinations = [value for value in (GOOGLE_TAG_ID, GOOGLE_ADS_ID) if value]
+    if not destinations:
+        return ""
+    configs = "\n".join(f"gtag('config', '{value}');" for value in destinations)
+    return f'''<script async src="https://www.googletagmanager.com/gtag/js?id={destinations[0]}"></script>
 <script>
 window.dataLayer = window.dataLayer || [];
 function gtag(){{dataLayer.push(arguments);}}
 gtag('js', new Date());
-gtag('config', '{GOOGLE_TAG_ID}');
-gtag('config', '{GOOGLE_ADS_ID}');
-</script>
-<script>(function(w,d,s,l,i){{w[l]=w[l]||[];w[l].push({{'gtm.start':new Date().getTime(),event:'gtm.js'}});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);}})(window,document,'script','dataLayer','{GTM_ID}');</script>'''
+{configs}
+</script>'''
 
 
 def tracking_body():
-    return f'<noscript><iframe src="https://www.googletagmanager.com/ns.html?id={GTM_ID}" height="0" width="0" style="display:none;visibility:hidden" title=""></iframe></noscript>'
+    return f'<noscript><iframe src="https://www.googletagmanager.com/ns.html?id={GTM_ID}" height="0" width="0" style="display:none;visibility:hidden" title=""></iframe></noscript>' if GTM_ID else ""
 
 
 def refresh_home():
@@ -141,7 +153,11 @@ def refresh_home():
     source = source[:start] + "\n  " + seo_block("home").replace("\n", "\n  ") + "\n  " + source[end:]
     start = source.index("<!-- TRACKING_START -->") + len("<!-- TRACKING_START -->")
     end = source.index("<!-- TRACKING_END -->", start)
-    source = source[:start] + "\n  " + tracking_head().replace("\n", "\n  ") + "\n  " + source[end:]
+    head_tag = tracking_head()
+    source = source[:start] + ("\n  " + head_tag.replace("\n", "\n  ") + "\n  " if head_tag else "\n  ") + source[end:]
+    start = source.index("<!-- TRACKING_BODY_START -->") + len("<!-- TRACKING_BODY_START -->")
+    end = source.index("<!-- TRACKING_BODY_END -->", start)
+    source = source[:start] + tracking_body() + source[end:]
     page.write_text(source)
 
 

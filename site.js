@@ -11,6 +11,31 @@ if (siteNav) {
     <a href="${navPrefix}updates.html"${active('updates')}>News &amp; Events</a>
     <a href="${navPrefix}why-malaysia.html"${active('why')}>Why Malaysia</a>
     <a href="${navPrefix}faq.html"${active('faq')}>FAQs</a>`;
+  const navNext = document.createElement('button');
+  navNext.type = 'button';
+  navNext.className = 'nav-next';
+  navNext.setAttribute('aria-controls', 'main-nav');
+  navNext.setAttribute('aria-label', 'Show next menu items');
+  navNext.innerHTML = '<span aria-hidden="true">→</span>';
+  navNext.hidden = true;
+  siteNav.after(navNext);
+  const updateNavNext = () => {
+    const overflow = window.innerWidth >= 921 && siteNav.scrollWidth > siteNav.clientWidth + 2;
+    siteNav.classList.toggle('has-overflow', overflow);
+    navNext.hidden = !overflow;
+    if (overflow) {
+      const atEnd = siteNav.scrollLeft + siteNav.clientWidth >= siteNav.scrollWidth - 4;
+      navNext.setAttribute('aria-label', atEnd ? 'Back to first menu items' : 'Show next menu items');
+      navNext.querySelector('span').textContent = atEnd ? '←' : '→';
+    }
+  };
+  navNext.addEventListener('click', () => {
+    const atEnd = siteNav.scrollLeft + siteNav.clientWidth >= siteNav.scrollWidth - 4;
+    siteNav.scrollTo({left: atEnd ? 0 : siteNav.scrollLeft + siteNav.clientWidth * .7, behavior: 'smooth'});
+  });
+  siteNav.addEventListener('scroll', updateNavNext, {passive: true});
+  window.addEventListener('resize', updateNavNext, {passive: true});
+  updateNavNext();
   const siteMenuButton = document.querySelector('.menu-toggle');
   const desktopMenu = window.matchMedia('(min-width: 921px)');
   const closeMenu = () => {
@@ -147,12 +172,13 @@ if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches && 'Intersect
 }
 document.addEventListener('click', event => {
   const link = event.target.closest('a[href]');
-  if (!link || typeof window.gtag !== 'function') return;
+  if (!link) return;
   const href = link.getAttribute('href');
   let eventName;
   if (href.startsWith('tel:')) eventName = 'phone_click';
   else if (href.startsWith('mailto:')) eventName = 'email_click';
   else if (href.includes('wa.link/')) eventName = 'whatsapp_click';
   else if (href === `${navPrefix}contact.html` || href.startsWith(`${navPrefix}contact.html#`)) eventName = 'contact_page_click';
-  if (eventName) window.gtag('event', eventName, { page_path: window.location.pathname });
+  if (eventName && typeof window.gtag === 'function') window.gtag('event', eventName, { page_path: window.location.pathname });
+  else if (eventName && Array.isArray(window.dataLayer)) window.dataLayer.push({ event: eventName, page_path: window.location.pathname });
 });
