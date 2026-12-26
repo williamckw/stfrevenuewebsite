@@ -7,6 +7,11 @@ import sys
 
 ROOT = Path(__file__).parent
 DIST = ROOT / "dist"
+PUBLIC_PAGES = {
+    "index.html", "about.html", "mm2h.html", "pvip.html",
+    "updates.html", "news.html", "events.html", "why-malaysia.html",
+    "faq.html", "contact.html",
+}
 
 
 def main():
@@ -15,8 +20,8 @@ def main():
     if DIST.exists():
         shutil.rmtree(DIST)
     DIST.mkdir()
-    for path in ROOT.glob("*.html"):
-        shutil.copy2(path, DIST / path.name)
+    for name in PUBLIC_PAGES:
+        shutil.copy2(ROOT / name, DIST / name)
     for name in ("styles.css", "subpages.css", "site.js", "script.js", "subpages.js", "robots.txt", "sitemap.xml", ".nojekyll"):
         path = ROOT / name
         if path.exists():

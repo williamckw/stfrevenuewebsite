@@ -126,7 +126,13 @@ PAGES = {
  "contact": ("Contact STF Revenue", "Let’s plan your next chapter.", "Tell us about your plans for Malaysia. Our team is here to help you take the next step.", "assets/office.webp", contact),
 }
 
+# These editorial pages are maintained as HTML so the richer content survives
+# the GitHub Pages build. The archive pages still need generation below.
+EDITORIAL_PAGES = {"about", "mm2h", "pvip", "why", "faq", "contact"}
+
 for key, (title, headline, deck, image, body) in PAGES.items():
+    if key in EDITORIAL_PAGES:
+        continue
     nav = '<a href="index.html">Home</a><a href="about.html">About Us</a><a href="mm2h.html">MM2H</a><a href="pvip.html">PVIP</a><a href="updates.html">News &amp; Events</a><a href="why-malaysia.html">Why Malaysia</a><a href="faq.html">FAQs</a>'
     language_picker = '<details class="language-picker"><summary aria-label="Select language"><svg class="icon language-globe" viewBox="0 0 24 24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2c-6 5-6 15 0 20m0-20c6 5 6 15 0 20"/></svg><span>EN</span><svg class="icon nav-chevron" viewBox="0 0 24 24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="m6 9 6 6 6-6"/></svg></summary><div class="language-menu"><span aria-current="true">English <small>Current</small></span><span class="language-option" aria-disabled="true" lang="zh-Hans">简体中文 <small>Coming soon</small></span><span class="language-option" aria-disabled="true" lang="ms">Bahasa Malaysia <small>Coming soon</small></span></div></details>'
     contact_href = '#contact-form' if key == 'contact' else 'contact.html'
