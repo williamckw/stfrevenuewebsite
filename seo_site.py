@@ -52,6 +52,27 @@ PAGES = {
     "contact": ("contact.html", "Contact STF Revenue | MM2H & PVIP Consultation in KL",
                 "Contact STF Revenue at The Exchange 106 in Kuala Lumpur to discuss MM2H, PVIP, relocation and your plans for Malaysia.",
                 "office.webp", "STF Revenue office"),
+    "services": ("services.html", "Malaysia Residency, Business & Relocation Services | STF Revenue",
+                 "Explore STF Revenue support for MM2H, PVIP, property, company setup, banking and settling in Malaysia.",
+                 "office.webp", "STF Revenue service planning"),
+    "compare": ("compare-mm2h-pvip.html", "MM2H vs PVIP Malaysia | Programme Comparison | STF Revenue",
+                "Compare Malaysia MM2H and PVIP by duration, deposit, income, property, family and permitted activities.",
+                "mockup-neighborhood-life.webp", "Family life in Malaysia"),
+    "investment": ("investment.html", "Property & Investment Planning in Malaysia | STF Revenue",
+                   "Plan residential, commercial or industrial property decisions in Malaysia with clear legal, financing and residency checks.",
+                   "mockup-property-hero.webp", "Residential property in Malaysia"),
+    "business": ("business-expansion.html", "Business Setup & Expansion in Malaysia | STF Revenue",
+                 "Explore company incorporation, licensing, manufacturing, halal certification and market-entry planning with STF Revenue.",
+                 "mockup-business-connections.webp", "Business planning in Malaysia"),
+    "relocation": ("relocation.html", "Relocation & Settling in Malaysia | STF Revenue",
+                   "Plan banking, insurance, schools, healthcare, transport and pet relocation alongside your move to Malaysia.",
+                   "mockup-arrival-family-pet.webp", "Family arriving in Malaysia"),
+    "ecosystem": ("ecosystem.html", "STF Revenue Ecosystem | Malaysia Partner Network",
+                  "See how STF Revenue coordinates relevant specialists and organisations around residency, property, business and daily life.",
+                  "office-home.webp", "STF Revenue one-stop centre"),
+    "car": ("buying-a-car.html", "Buying a Car in Malaysia as a Foreigner | STF Revenue Guide",
+            "Compare new, used and imported car routes in Malaysia, including transfer, insurance, road tax and driving-licence checks.",
+            "mockup-car-street.webp", "Car on a Malaysian street"),
 }
 
 IMAGE_SIZES = {
@@ -91,8 +112,14 @@ def seo_block(key):
          "isPartOf": {"@id": website_id}, "about": {"@id": organization_id},
          "inLanguage": "en-MY"},
     ]
-    if key in ("mm2h", "pvip"):
-        service = "Malaysia My Second Home (MM2H) guidance" if key == "mm2h" else "Malaysia Premium Visa Programme (PVIP) guidance"
+    if key in ("mm2h", "pvip", "investment", "business", "relocation"):
+        service = {
+            "mm2h": "Malaysia My Second Home (MM2H) guidance",
+            "pvip": "Malaysia Premium Visa Programme (PVIP) guidance",
+            "investment": "Malaysia property and investment planning",
+            "business": "Malaysia business establishment planning",
+            "relocation": "Malaysia relocation coordination",
+        }[key]
         graph.append({"@type": "Service", "name": service, "url": url,
                       "provider": {"@id": organization_id},
                       "areaServed": {"@type": "Country", "name": "Malaysia"}})

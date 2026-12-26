@@ -11,11 +11,15 @@ PUBLIC_PAGES = {
     "index.html", "about.html", "mm2h.html", "pvip.html",
     "updates.html", "news.html", "events.html", "why-malaysia.html",
     "faq.html", "contact.html",
+    "services.html", "compare-mm2h-pvip.html", "investment.html",
+    "business-expansion.html", "relocation.html", "ecosystem.html",
+    "buying-a-car.html",
 }
 
 
 def main():
     subprocess.run([sys.executable, str(ROOT / "build_pages.py")], check=True)
+    subprocess.run([sys.executable, str(ROOT / "build_service_pages.py")], check=True)
     subprocess.run([sys.executable, str(ROOT / "build_content.py")], check=True)
     if DIST.exists():
         shutil.rmtree(DIST)

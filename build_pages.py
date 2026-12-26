@@ -6,7 +6,7 @@ ROOT = Path(__file__).parent
 LOGO = "assets/stf-logo.webp"
 FOOTER = f'''<footer class="site-footer"><div class="footer-top">
 <div class="footer-brand"><a class="brand" href="index.html" aria-label="STF Revenue home"><img class="brand-logo" src="{LOGO}" alt="STF Revenue (MM2H) Sdn Bhd"></a><p>Thoughtful guidance for living, investing and building your future in Malaysia.</p><a class="footer-contact-link" href="contact.html">Start a conversation <span aria-hidden="true">↗</span></a></div>
-<div class="footer-column"><h3>Explore</h3><nav aria-label="Explore"><a href="mm2h.html">MM2H</a><a href="pvip.html">Premium Visa</a><a href="why-malaysia.html">Why Malaysia</a><a href="news.html">Insights & news</a></nav></div>
+<div class="footer-column"><h3>Explore</h3><nav aria-label="Explore"><a href="mm2h.html">MM2H</a><a href="pvip.html">Premium Visa</a><a href="services.html">All services</a><a href="why-malaysia.html">Why Malaysia</a></nav></div>
 <div class="footer-column"><h3>STF Revenue</h3><nav aria-label="STF Revenue"><a href="about.html">About us</a><a href="events.html">Events</a><a href="faq.html">FAQs</a><a href="contact.html">Contact</a></nav></div>
 <div class="footer-column footer-location"><h3>Visit & contact</h3><address>Menara Exchange 106, Lingkaran TRX<br>55188 Kuala Lumpur, Malaysia</address><a href="tel:+60333412539">+603-3341 2539</a><a href="mailto:mm2h@stfgroup.com.my">mm2h@stfgroup.com.my</a></div>
 </div><div class="footer-bottom"><span>© <span id="year">2026</span> STF Revenue (MM2H) Sdn Bhd</span><a href="#top">Back to top <span aria-hidden="true">↑</span></a></div></footer>'''
