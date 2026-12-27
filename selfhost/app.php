@@ -824,8 +824,8 @@ function stf_save_form(bool $persist = true): array {
 }
 
 function stf_layout(string $title, string $body, bool $signedIn = true): void {
-    $settings = $signedIn && ($_SESSION['role'] ?? '') === 'admin' ? '<a href="/post-admin/?action=settings">User settings</a>' : '';
-    $nav = $signedIn ? '<nav><a href="/post-admin/">Dashboard</a><a href="/post-admin/?action=edit&kind=news">New story</a><a href="/post-admin/?action=edit&kind=events">New event</a><a href="/updates.html" target="_blank" rel="noopener">View website ↗</a>' . $settings . '<a href="/post-admin/?action=password">Change password</a><span class="nav-user">' . stf_h($_SESSION['user'] ?? '') . '</span><form method="post" action="/post-admin/"><input type="hidden" name="action" value="logout">' . stf_csrf() . '<button class="text-button">Log out</button></form></nav>' : '';
+    $logoutIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg>';
+    $nav = $signedIn ? '<nav class="admin-nav" aria-label="Post Admin"><a href="/post-admin/">Dashboard</a><a href="/post-admin/?action=new_post">New post</a><a href="/updates.html" target="_blank" rel="noopener">Website ↗</a><a href="/post-admin/?action=profile">Profile</a><form method="post" action="/post-admin/"><input type="hidden" name="action" value="logout">' . stf_csrf() . '<button class="logout-button" type="submit" aria-label="Log out" title="Log out">' . $logoutIcon . '</button></form></nav>' : '';
     echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>' . stf_h($title) . ' | STF Revenue Post Admin</title><link rel="stylesheet" href="/post-admin/editor.css"><style>
     :root{--red:#8f1228;--ink:#281b1e;--line:#e8d9d6;--bg:#faf6f3}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}a{color:var(--red);text-decoration:none}a:hover{text-decoration:underline}header{background:#fff;border-bottom:1px solid var(--line);padding:18px clamp(20px,4vw,60px);display:flex;align-items:center;justify-content:space-between;gap:30px;flex-wrap:wrap}header img{width:145px;height:auto}nav{display:flex;align-items:center;gap:22px;flex-wrap:wrap;font-size:14px;font-weight:600}nav form{margin:0}.text-button{background:none;border:0;color:var(--red);font:inherit;cursor:pointer}main{max-width:1160px;margin:55px auto 100px;padding:0 24px}h1,h2{font-family:Georgia,serif;line-height:1.07;letter-spacing:-.025em}h1{font-size:clamp(43px,5vw,65px);margin:0 0 14px}h2{font-size:30px}.lede{color:#6e5b5f;max-width:700px;margin:0 0 36px}.panel{background:#fff;border:1px solid var(--line);border-radius:22px;padding:clamp(24px,3vw,42px);box-shadow:0 15px 35px #32141b0b;margin-bottom:25px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}.row{display:grid;grid-template-columns:1fr auto;gap:20px;align-items:center;border-top:1px solid var(--line);padding:22px 0}.row h3{margin:0 0 5px;font:600 25px/1.18 Georgia,serif}.row p{margin:0;color:#6e5b5f;font-size:14px}.pill{display:inline-block;background:#f7e9e9;color:var(--red);border-radius:99px;padding:5px 11px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}.pill.draft{background:#f1eeeb;color:#6e5b5f}.button{display:inline-block;border:0;background:var(--red);color:#fff;padding:12px 21px;border-radius:99px;font:600 14px system-ui;cursor:pointer;white-space:nowrap}.button:hover{background:#68101e;text-decoration:none}.button.secondary{background:#fff;color:var(--red);border:1px solid var(--red)}.actions{display:flex;gap:10px;flex-wrap:wrap;margin:25px 0}.admin-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 24px;padding:5px;background:#f4e9e6;border-radius:999px;width:max-content;max-width:100%}.admin-tabs a{padding:9px 19px;border-radius:999px;font-size:14px;font-weight:700;white-space:nowrap}.admin-tabs a.active{background:var(--red);color:#fff;box-shadow:0 5px 15px #5e112124}.field{display:block;margin-bottom:21px;font-size:14px;font-weight:700}.field input,.field textarea,.field select{display:block;margin-top:8px;width:100%;padding:13px 14px;border:1px solid #d6c6c3;border-radius:9px;background:#fffdfa;color:var(--ink);font:16px/1.5 system-ui}.field textarea{min-height:115px;resize:vertical}.field textarea.body{min-height:340px}.field small{display:block;color:#806d70;font-weight:400;margin-top:6px}.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 22px}.notice{padding:15px 18px;border-radius:10px;background:#f5e8dd;color:#6a342a;margin-bottom:24px}.notice.error{background:#ffe8e8;color:#8e1026}.photo{display:flex;gap:18px;align-items:center;padding:15px 0;border-top:1px solid var(--line)}.photo img{width:135px;height:90px;object-fit:cover;border-radius:8px}.photo-fields{flex:1}.muted{color:#74666a}.login{max-width:520px;margin:10vh auto}.login h1{font-size:50px}.preview-banner{position:sticky;top:0;z-index:50;background:#8f1228;color:#fff;text-align:center;padding:12px;font:700 14px system-ui}@media(max-width:700px){main{margin:35px auto 70px}.grid,.form-grid{grid-template-columns:1fr}.row{grid-template-columns:1fr}.photo{align-items:flex-start;flex-direction:column}.photo img{width:100%;height:180px}}
     </style></head><body><header><a class="admin-brand" href="/post-admin/" aria-label="STF Revenue Post Admin"><strong>STF</strong><span>REVENUE<small>POST ADMIN</small></span></a>' . $nav . '</header><main>' . $body . '</main>' . ($signedIn ? '<script src="/post-admin/editor.js" defer></script>' : '') . '</body></html>';
@@ -838,21 +838,21 @@ function stf_login_page(?string $error = null): void {
         '<label class="field">Username<input name="username" autocomplete="username" placeholder="postadmin or staff username" required></label><label class="field">Password<input type="password" name="password" autocomplete="current-password" required></label><button class="button" type="submit">Sign in →</button></form></div>', false);
 }
 
-function stf_password_page(?string $error = null): void {
-    $notice = $error ? '<div class="notice error">' . stf_h($error) . '</div>' : '';
-    $required = !empty($_SESSION['must_change_password']);
-    stf_layout('Change password', '<p class="pill">Account security</p><h1>' . ($required ? 'Set your own password.' : 'Change password.') . '</h1><p class="lede">' . ($required ? 'Your temporary password must be changed before you can use Post Admin.' : 'Use a unique password of at least 12 characters.') . '</p>' . $notice .
-        '<form class="panel account-form" method="post" action="/post-admin/"><input type="hidden" name="action" value="change_password">' . stf_csrf() .
+function stf_password_form(): string {
+    return '<form class="panel account-form profile-password-form" method="post" action="/post-admin/"><input type="hidden" name="action" value="change_password">' . stf_csrf() .
         '<label class="field">Current password<input type="password" name="current_password" autocomplete="current-password" required></label>' .
         '<label class="field">New password<input type="password" name="new_password" minlength="12" autocomplete="new-password" required></label>' .
         '<label class="field">Confirm new password<input type="password" name="confirm_password" minlength="12" autocomplete="new-password" required></label>' .
-        '<button class="button" type="submit">Update password →</button></form>');
+        '<button class="button" type="submit">Update password →</button></form>';
 }
 
-function stf_settings_page(?string $error = null): void {
+function stf_password_page(?string $error = null): void {
+    $notice = $error ? '<div class="notice error">' . stf_h($error) . '</div>' : '';
+    stf_layout('Set password', '<p class="pill">Account security</p><h1>Set your own password.</h1><p class="lede">Your temporary password must be changed before you can use Post Admin.</p>' . $notice . stf_password_form());
+}
+
+function stf_settings_content(): string {
     stf_require_admin();
-    $flash = $_SESSION['flash'] ?? ''; unset($_SESSION['flash']);
-    $notice = $error ? '<div class="notice error">' . stf_h($error) . '</div>' : ($flash ? '<div class="notice">' . stf_h($flash) . '</div>' : '');
     $users = stf_db()->query('SELECT username,email,role,approved,must_change_password,created_at,created_by,last_login_at FROM users ORDER BY username')->fetchAll();
     $rows = '';
     foreach ($users as $user) {
@@ -882,7 +882,7 @@ function stf_settings_page(?string $error = null): void {
     foreach (stf_db()->query('SELECT actor,action,target,occurred_at FROM user_activity ORDER BY id DESC LIMIT 20') as $entry) {
         $activity .= '<li>' . stf_h($entry['actor']) . ' · ' . stf_h($entry['action']) . ' · ' . stf_h($entry['target']) . ' · ' . stf_h($entry['occurred_at']) . '</li>';
     }
-    stf_layout('User settings', '<p class="pill">Post Admin settings</p><h1>Users &amp; access</h1><p class="lede">Only administrators can add, approve or suspend staff accounts. Editors can manage posts but cannot manage users.</p>' . $notice .
+    return '<section class="profile-section" id="users"><p class="pill">Administration</p><h2>Users &amp; access</h2><p class="lede">Add staff accounts, approve access and manage roles. Editors can manage posts but cannot manage users.</p>' .
         '<section class="panel"><h2>Add a staff user</h2><p class="panel-intro">Create a pending account with a notification email, then approve it. STF sends an access notice on approval. Share the temporary password privately; the user must replace it at first sign-in.</p>' .
         '<form method="post" class="account-form"><input type="hidden" name="action" value="add_user">' . stf_csrf() .
         '<label class="field">Username<input name="new_username" pattern="[A-Za-z0-9_.-]{3,40}" minlength="3" maxlength="40" autocomplete="off" required><small>3–40 letters, numbers, dots, hyphens or underscores.</small></label>' .
@@ -892,7 +892,44 @@ function stf_settings_page(?string $error = null): void {
         '<label class="field">Role<select name="role"><option value="editor">Editor · posts only</option><option value="admin">Administrator · users and posts</option></select></label>' .
         '<button class="button" type="submit">Create pending user →</button></form></section>' .
         '<section class="panel"><h2>Staff accounts</h2><div class="staff-list">' . $rows . '</div></section>' .
-        '<details class="panel editor-options"><summary>Recent user activity</summary><ol class="user-activity">' . ($activity ?: '<li>No user changes yet.</li>') . '</ol></details>');
+        '<details class="panel editor-options"><summary>Recent user activity</summary><ol class="user-activity">' . ($activity ?: '<li>No user changes yet.</li>') . '</ol></details></section>';
+}
+
+function stf_profile_page(?string $error = null): void {
+    $username = (string)$_SESSION['user'];
+    $stmt = stf_db()->prepare('SELECT username,email,role,created_at,last_login_at FROM users WHERE username = ?');
+    $stmt->execute([$username]);
+    $user = $stmt->fetch();
+    if (!$user) { http_response_code(403); exit('Account not found.'); }
+    $flash = $_SESSION['flash'] ?? ''; unset($_SESSION['flash']);
+    $notice = $error ? '<div class="notice error">' . stf_h($error) . '</div>' : ($flash ? '<div class="notice">' . stf_h($flash) . '</div>' : '');
+    $isAdmin = $user['role'] === 'admin';
+    $menu = '<div class="profile-jump"><a href="#account">My details</a><a href="#password">Password</a>' . ($isAdmin ? '<a href="#users">Staff users</a>' : '') . '</div>';
+    $lastSignIn = $user['last_login_at'] ? (new DateTimeImmutable($user['last_login_at']))->setTimezone(new DateTimeZone('Asia/Kuala_Lumpur'))->format('j M Y, g:i A') . ' MYT' : 'Not recorded';
+    $accountDetails = '<div class="panel profile-card"><div class="profile-avatar" aria-hidden="true">' . stf_h(strtoupper(substr($username, 0, 1))) . '</div><div class="profile-identity"><strong>' . stf_h($username) . '</strong><span>' . stf_h(ucfirst($user['role'])) . ' account</span></div><dl class="profile-facts"><div><dt>Username</dt><dd>' . stf_h($username) . '</dd></div><div><dt>Notification email</dt><dd>' . stf_h($user['email'] ?: 'Not set') . '</dd></div><div><dt>Last sign-in</dt><dd>' . stf_h($lastSignIn) . '</dd></div></dl></div>';
+    $accountEmail = '<form class="panel account-form" method="post" action="/post-admin/"><input type="hidden" name="action" value="update_profile_email">' . stf_csrf() . '<h3>Update my email</h3><p class="panel-intro">Account notices go to this address. An administrator still controls access.</p><label class="field">Email address<input type="email" name="email" value="' . stf_h($user['email']) . '" maxlength="254" autocomplete="email" required></label><button class="button secondary" type="submit">Save email</button></form>';
+    $account = '<section class="profile-section" id="account"><h2>My details</h2><div class="profile-account-grid">' . $accountDetails . $accountEmail . '</div></section>';
+    $password = '<section class="profile-section" id="password"><h2>Change password</h2><p class="lede">Use a unique password of at least 12 characters.</p>' . stf_password_form() . '</section>';
+    stf_layout('My profile', '<p class="pill">Post Admin account</p><h1>My profile</h1><p class="lede">Manage your account details and sign-in password.' . ($isAdmin ? ' Staff access controls are below.' : '') . '</p>' . $notice . $menu . $account . $password . ($isAdmin ? stf_settings_content() : ''));
+}
+
+function stf_update_profile_email(): string {
+    $email = strtolower(stf_field('email', 254));
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) { throw new InvalidArgumentException('Enter a valid email address.'); }
+    $username = (string)$_SESSION['user'];
+    $stmt = stf_db()->prepare('SELECT email FROM users WHERE username = ?'); $stmt->execute([$username]);
+    if ($stmt->fetchColumn() === $email) { return 'Email is unchanged.'; }
+    $stmt = stf_db()->prepare('SELECT 1 FROM users WHERE lower(email) = ? AND username <> ?'); $stmt->execute([$email, $username]);
+    if ($stmt->fetchColumn()) { throw new InvalidArgumentException('That email is already assigned to another user.'); }
+    stf_db()->prepare('UPDATE users SET email = ? WHERE username = ?')->execute([$email, $username]);
+    stf_user_audit('Updated own notification email', $username);
+    return 'Profile email updated.';
+}
+
+function stf_new_post_page(): void {
+    $storyIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h10l4 4v12H5zM14 4v5h5M8 13h8M8 17h6"/></svg>';
+    $eventIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18M8 14h3M8 17h6"/></svg>';
+    stf_layout('New post', '<p class="pill">Create content</p><h1>What would you like to post?</h1><p class="lede">Choose the format first. Both options use the same editor, preview and publishing steps.</p><div class="new-post-grid"><a class="panel new-post-card" href="/post-admin/?action=edit&kind=news"><span class="new-post-symbol">' . $storyIcon . '</span><span class="new-post-type">News &amp; Insights</span><strong>Post a story</strong><span>Share an update, guide or announcement.</span><span class="new-post-arrow" aria-hidden="true">Continue →</span></a><a class="panel new-post-card" href="/post-admin/?action=edit&kind=events"><span class="new-post-symbol">' . $eventIcon . '</span><span class="new-post-type">Events</span><strong>Post an event</strong><span>Add event details, a location and registration information.</span><span class="new-post-arrow" aria-hidden="true">Continue →</span></a></div>');
 }
 
 function stf_user_action(string $action): string {
@@ -1010,8 +1047,7 @@ function stf_dashboard(string $kind = 'news'): void {
     }
     if ($rows === '') { $rows = '<p class="muted">No entries yet.</p>'; }
     $tabs = '<div class="admin-tabs" aria-label="Manage content"><a href="/post-admin/?kind=news"' . ($kind === 'news' ? ' class="active" aria-current="page"' : '') . '>News & Insights</a><a href="/post-admin/?kind=events"' . ($kind === 'events' ? ' class="active" aria-current="page"' : '') . '>Events</a></div>';
-    $new = $kind === 'news' ? 'New story' : 'New event';
-    stf_layout($label, '<p class="pill">STF Revenue Post Admin</p><h1>' . $label . '</h1><p class="lede">Choose a post to edit, or create a new one. Write it, preview it, then publish when it is ready.</p>' . $notice . $tabs . '<div class="actions"><a class="button" href="/post-admin/?action=edit&kind=' . $kind . '">+ ' . $new . '</a></div><section class="panel"><h2>' . ($kind === 'news' ? 'Stories' : 'Event entries') . '</h2>' . $rows . '</section>');
+    stf_layout($label, '<p class="pill">STF Revenue Post Admin</p><h1>' . $label . '</h1><p class="lede">Choose a post to edit, or create a new one. Write it, preview it, then publish when it is ready.</p>' . $notice . $tabs . '<div class="actions"><a class="button" href="/post-admin/?action=new_post">+ New post</a></div><section class="panel"><h2>' . ($kind === 'news' ? 'Stories' : 'Event entries') . '</h2>' . $rows . '</section>');
 }
 
 function stf_input(string $label, string $name, string $value = '', string $type = 'text', string $help = '', bool $required = false): string {
@@ -1199,15 +1235,25 @@ function run_admin(): void {
             try {
                 stf_change_password();
                 $_SESSION['flash'] = 'Password updated.';
-                header('Location: /post-admin/', true, 303); exit;
-            } catch (Throwable $error) { stf_password_page($error->getMessage()); return; }
+                header('Location: /post-admin/?action=profile', true, 303); exit;
+            } catch (Throwable $error) {
+                if (!empty($_SESSION['must_change_password'])) { stf_password_page($error->getMessage()); }
+                else { stf_profile_page($error->getMessage()); }
+                return;
+            }
         }
         if (!empty($_SESSION['must_change_password'])) { header('Location: /post-admin/?action=password', true, 303); exit; }
+        if ($action === 'update_profile_email') {
+            try {
+                $_SESSION['flash'] = stf_update_profile_email();
+                header('Location: /post-admin/?action=profile', true, 303); exit;
+            } catch (Throwable $error) { stf_profile_page($error->getMessage()); return; }
+        }
         if (in_array($action, ['add_user', 'approve_user', 'suspend_user', 'set_role', 'set_user_email', 'resend_user_email', 'reset_user_password'], true)) {
             try {
                 $_SESSION['flash'] = stf_user_action($action);
-                header('Location: /post-admin/?action=settings', true, 303); exit;
-            } catch (Throwable $error) { stf_settings_page($error->getMessage()); return; }
+                header('Location: /post-admin/?action=profile', true, 303); exit;
+            } catch (Throwable $error) { stf_profile_page($error->getMessage()); return; }
         }
         if ($action === 'save') {
             try {
@@ -1237,8 +1283,17 @@ function run_admin(): void {
     }
     if (empty($_SESSION['user'])) { stf_login_page(); return; }
     if (!empty($_SESSION['must_change_password']) && $action !== 'password') { header('Location: /post-admin/?action=password', true, 303); exit; }
-    if ($action === 'password') { stf_password_page(); return; }
-    if ($action === 'settings') { stf_settings_page(); return; }
+    if ($action === 'password') {
+        if (!empty($_SESSION['must_change_password'])) { stf_password_page(); }
+        else { header('Location: /post-admin/?action=profile#password', true, 303); }
+        return;
+    }
+    if ($action === 'settings') {
+        stf_require_admin();
+        header('Location: /post-admin/?action=profile#users', true, 303); return;
+    }
+    if ($action === 'profile') { stf_profile_page(); return; }
+    if ($action === 'new_post') { stf_new_post_page(); return; }
     if ($action === 'edit') { stf_edit_page((string)($_GET['kind'] ?? 'news'), (string)($_GET['slug'] ?? '')); return; }
     if ($action === 'preview') {
         $kind = (string)($_GET['kind'] ?? ''); $slug = (string)($_GET['slug'] ?? '');

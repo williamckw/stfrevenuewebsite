@@ -16,8 +16,8 @@ GitHub Pages cannot run PHP or an authenticated database application. It remains
 
 1. From the repository, run `python3 prepare_selfhost.py`. It creates `selfhost_bundle/public/` and `selfhost_bundle/private/` with the website, admin, templates and the 18 imported News and Events entries. Set `STF_BUNDLE_OUTPUT` to another directory when an initialized local bundle already exists.
 2. Upload the bundle so **only** `public/` is the web document root. On cPanel, its contents can go in `public_html/`, with `private/` next to `public_html/`. Do not upload the entire repository into the web root.
-3. On the server, run `php private/setup.php` in a terminal. This creates the initial `postadmin` administrator and prompts for a strong password. It creates the encrypted database, imports the 18 entries and publishes them. Create later staff accounts in **User settings**.
-4. Open `https://YOUR-DOMAIN/post-admin/` and sign in. Use **New story** or **New event**. Save as a draft, open **Preview page**, then change status to Published when ready. The old `/admin/` address redirects to Post Admin.
+3. On the server, run `php private/setup.php` in a terminal. This creates the initial `postadmin` administrator and prompts for a strong password. It creates the encrypted database, imports the 18 entries and publishes them. Create later staff accounts in **Profile → Staff users**.
+4. Open `https://YOUR-DOMAIN/post-admin/` and sign in. Use **New post**, then choose **Post a story** or **Post an event**. Save as a draft, open **Preview page**, then change status to Published when ready. The old `/admin/` address redirects to Post Admin.
 5. Point the domain to the PHP host only after the public site and admin work over HTTPS. Preserve or redirect the old WordPress URLs as described in `LAUNCH_NOTES.md`.
 
 Do not run `prepare_selfhost.py` over an initialized bundle: it refuses to overwrite a private database. On updates, back up `private/content.sqlite`, `private/key.bin` and `private/uploads/` together, then update application code and public templates without replacing those files. Losing the key makes encrypted entries and images unreadable.
@@ -26,7 +26,7 @@ Do not run `prepare_selfhost.py` over an initialized bundle: it refuses to overw
 
 ### Quick posting flow
 
-1. Sign in at `/post-admin/`, then choose **New story** or **New event**. News and Events have separate management lists.
+1. Sign in at `/post-admin/`, choose **New post**, then select a story or event. News and Events have separate management lists.
 2. Add a title, short summary and date. The **Featured image** is a private Post Admin thumbnail. A separate **Public story cover** is optional and appears on the website. Write the article in the first text block.
 3. Use **Preview page** to check the layout without saving or publishing. Use **Save draft** to keep it private, or **Publish post** to make it visible on the PHP-hosted website.
 4. Open **More actions & activity** beside an existing post to duplicate it or review its author history. Use **Add photos, gallery, details or buttons** only when the article needs extra sections.
@@ -49,11 +49,12 @@ Text blocks accept paragraphs, `##` headings, `-` list items, `**bold**`, `*ital
 
 ### Staff users
 
-- **Administrator:** posts, User settings, approvals, suspension, role changes and temporary password resets.
-- **Editor:** posts and their own password. Editors cannot open User settings.
+- **Administrator:** posts, Profile, staff approvals, suspension, role changes and temporary password resets.
+- **Editor:** posts and their own Profile. Editors cannot manage staff users.
+- **Profile:** every staff member can view their account, update their notification email and change their password. Administrators also see **Staff users** on the same page. The logout icon in the header ends the session.
 - Administrators create staff accounts as **pending** with a temporary password, then explicitly approve them. There is no public registration. Pending and suspended users cannot sign in. New users must set their own password at first sign-in.
-- Add each staff member's email in **User settings**. Approval immediately permits sign-in and triggers a one-time access notification. The email contains the Post Admin link and username, never the temporary password. Share that password through a private channel. No email verification link or login code is required. An administrator can update the notification address or resend the access email from the user's settings. A password reset also sends a notice.
-- User settings records who created each account, the latest sign-in and recent account changes. Existing staff accounts are migrated as active editors; the original `postadmin` account becomes an administrator. Active sessions are invalidated when an account is suspended, its role changes or its password is reset.
+- Add each staff member's email in **Profile → Staff users**. Approval immediately permits sign-in and triggers a one-time access notification. The email contains the Post Admin link and username, never the temporary password. Share that password through a private channel. No email verification link or login code is required. An administrator can update the notification address or resend the access email from the staff controls. A password reset also sends a notice.
+- Staff controls record who created each account, the latest sign-in and recent account changes. Existing staff accounts are migrated as active editors; the original `postadmin` account becomes an administrator. Active sessions are invalidated when an account is suspended, its role changes or its password is reset.
 - To recover an administrator password on the server, run `php private/setup.php postadmin` and set a new password. Protect server access and the private database backup.
 
 - Passwords are one-way hashed with Argon2id where available, otherwise PHP's current default password hash. They are never stored in readable form.
@@ -78,4 +79,4 @@ Set these server environment variables outside the web root before sending real 
 | `STF_SMTP_FROM` | STF sender email address |
 | `STF_ADMIN_LOGIN_URL` | Full HTTPS URL ending in `/post-admin/` |
 
-The sender uses authenticated, certificate-checked TLS. Keep SMTP credentials in the server environment, not Git or Post Admin fields. On localhost, `preview` stores messages as owner-only files in `private/mail-preview/`; it does not send them. A live HTTP request will not silently write a preview. If delivery fails, approval still grants access and User settings reports the failure; use **Send access email** to retry after fixing SMTP. Existing staff accounts can have their notification addresses added in User settings.
+The sender uses authenticated, certificate-checked TLS. Keep SMTP credentials in the server environment, not Git or Post Admin fields. On localhost, `preview` stores messages as owner-only files in `private/mail-preview/`; it does not send them. A live HTTP request will not silently write a preview. If delivery fails, approval still grants access and Profile reports the failure; use **Send access email** under Staff users to retry after fixing SMTP. Existing staff accounts can have their notification addresses added there.
