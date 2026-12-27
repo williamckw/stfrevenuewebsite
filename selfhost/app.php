@@ -745,7 +745,7 @@ function stf_layout(string $title, string $body, bool $signedIn = true): void {
 
 function stf_login_page(?string $error = null): void {
     $message = $error ? '<div class="notice error">' . stf_h($error) . '</div>' : '';
-    stf_layout('Post Admin sign in', '<div class="login"><p class="pill">STF Revenue · Post Admin</p><h1>Manage your posts.</h1><p class="lede">Sign in to create and update STF Revenue news and events.</p>' . $message .
+    stf_layout('Post Admin sign in', '<div class="login"><p class="pill">STF Revenue · Post Admin</p><h1>Welcome back.</h1><p class="lede">Sign in to manage News &amp; Events. Your drafts stay private until you publish them.</p>' . $message .
         '<form class="panel" method="post" action="/post-admin/"><input type="hidden" name="action" value="login">' . stf_csrf() .
         '<label class="field">Username<input name="username" autocomplete="username" placeholder="postadmin or staff username" required></label><label class="field">Password<input type="password" name="password" autocomplete="current-password" required></label><button class="button" type="submit">Sign in →</button></form></div>', false);
 }
@@ -767,12 +767,13 @@ function stf_dashboard(string $kind = 'news'): void {
             $history .= '<li>' . stf_h($entry['action'] ?? 'Saved') . ' by ' . stf_h($entry['by'] ?? '') . ' · ' . stf_h($entry['at'] ?? '') . '</li>';
         }
         if ($history !== '') { $record .= '<details class="audit-history"><summary>Activity record</summary><ol>' . $history . '</ol></details>'; }
-        $rows .= '<div class="row"><div><span class="pill' . ($draft ? ' draft' : '') . '">' . ($draft ? 'Draft' : 'Published') . '</span><h3>' . stf_h($item['title']) . '</h3><p>' . stf_h(stf_date($item['published_at'] ?? '')) . ' · ' . stf_h($item['summary'] ?? '') . '</p>' . $record . '</div><div class="actions"><a class="button secondary" href="' . stf_h($preview) . '" target="_blank" rel="noopener">Preview</a><a class="button secondary" href="' . stf_h($copy) . '">Duplicate</a><a class="button" href="' . stf_h($edit) . '">Edit</a></div></div>';
+        $view = $draft ? $preview : '/' . $kind . '/' . rawurlencode($item['slug']) . '.html';
+        $rows .= '<div class="row"><div><span class="pill' . ($draft ? ' draft' : '') . '">' . ($draft ? 'Draft' : 'Published') . '</span><h3>' . stf_h($item['title']) . '</h3><p>' . stf_h(stf_date($item['published_at'] ?? '')) . ' · ' . stf_h($item['summary'] ?? '') . '</p><details class="row-more"><summary>More actions &amp; activity</summary><a href="' . stf_h($copy) . '">Duplicate this post</a>' . $record . '</details></div><div class="actions"><a class="button secondary" href="' . stf_h($view) . '" target="_blank" rel="noopener">' . ($draft ? 'Preview draft' : 'View on website') . '</a><a class="button" href="' . stf_h($edit) . '">Edit</a></div></div>';
     }
     if ($rows === '') { $rows = '<p class="muted">No entries yet.</p>'; }
     $tabs = '<div class="admin-tabs" aria-label="Manage content"><a href="/post-admin/?kind=news"' . ($kind === 'news' ? ' class="active" aria-current="page"' : '') . '>News & Insights</a><a href="/post-admin/?kind=events"' . ($kind === 'events' ? ' class="active" aria-current="page"' : '') . '>Events</a></div>';
     $new = $kind === 'news' ? 'New story' : 'New event';
-    stf_layout($label, '<p class="pill">STF Revenue Post Admin</p><h1>' . $label . '</h1><p class="lede">Manage ' . ($kind === 'news' ? 'stories and insights' : 'events') . ' here. Preview each page before publishing to the website.</p>' . $notice . $tabs . '<div class="actions"><a class="button" href="/post-admin/?action=edit&kind=' . $kind . '">+ ' . $new . '</a></div><section class="panel"><h2>' . ($kind === 'news' ? 'Stories' : 'Event entries') . '</h2>' . $rows . '</section>');
+    stf_layout($label, '<p class="pill">STF Revenue Post Admin</p><h1>' . $label . '</h1><p class="lede">Choose a post to edit, or create a new one. Write it, preview it, then publish when it is ready.</p>' . $notice . $tabs . '<div class="actions"><a class="button" href="/post-admin/?action=edit&kind=' . $kind . '">+ ' . $new . '</a></div><section class="panel"><h2>' . ($kind === 'news' ? 'Stories' : 'Event entries') . '</h2>' . $rows . '</section>');
 }
 
 function stf_input(string $label, string $name, string $value = '', string $type = 'text', string $help = '', bool $required = false): string {
@@ -860,7 +861,8 @@ function stf_edit_page(string $kind, string $slug = '', ?string $error = null): 
     $notice = $error ? '<div class="notice error">' . stf_h($error) . ' Review the fields below. Select image files again before saving.</div>' : '';
     $title = $kind === 'news' ? 'story' : 'event';
     $form = '<form id="post-editor-form" method="post" action="/post-admin/" enctype="multipart/form-data"><input type="hidden" name="action" value="save"><input type="hidden" name="kind" value="' . $kind . '"><input type="hidden" name="slug" value="' . stf_h($slug) . '">' . stf_csrf();
-    $form .= '<div class="panel"><h2>The essentials</h2>' . stf_input('Title', 'title', $item['title'] ?? '', 'text', 'A clear headline that works on archive cards and search results.', true);
+    $form .= '<div class="editor-steps" aria-label="Posting steps"><span><b>1</b> Details</span><span><b>2</b> Cover</span><span><b>3</b> Write</span><span><b>4</b> Preview &amp; publish</span></div>';
+    $form .= '<div class="panel"><p class="step-label">Step 1 · Post details</p><h2>What is this about?</h2>' . stf_input('Title', 'title', $item['title'] ?? '', 'text', 'A clear headline that works on archive cards and search results.', true);
     $form .= '<label class="field">Short summary<textarea name="summary" rows="3" required>' . stf_h($item['summary'] ?? '') . '</textarea><small>One or two sentences. This also becomes the search description.</small></label>';
     $form .= '<div class="form-grid">' . stf_input('Publication date', 'published_at', $item['published_at'] ?? '', 'date', '', true);
     $form .= '</div>';
@@ -876,34 +878,34 @@ function stf_edit_page(string $kind, string $slug = '', ?string $error = null): 
             stf_input('Local time', 'time', $item['time'] ?? '', 'text', 'For example, 10:00–18:00') . stf_input('Venue', 'venue', $item['venue'] ?? '') . stf_input('City / country', 'city', $item['city'] ?? '') . stf_input('Registration link', 'registration_url', $item['registration_url'] ?? '', 'url') . '</div>';
         $form .= '<label class="field checkbox-field"><input type="checkbox" name="show_event_info" value="1"' . (!array_key_exists('show_event_info', $item) || $item['show_event_info'] ? ' checked' : '') . '> Show standard event details below the cover</label>';
     }
-    $form .= '</div><div class="panel"><h2>Cover image</h2>';
+    $form .= '</div><div class="panel"><p class="step-label">Step 2 · Image</p><h2>Cover photo</h2><p class="panel-intro">Choose one image for the listing and article. Drag to frame it; the website makes the 1200 × 750 px cover automatically.</p>';
     if (!empty($item['cover'])) { $form .= '<div class="photo"><img src="' . stf_h(stf_admin_image_url($item['cover'])) . '" alt=""><span class="muted">Current full image in article</span></div>'; }
     $form .= '<label class="field">Cover photo<input type="file" name="cover_file" accept="image/jpeg,image/png,image/webp"><small>Upload a high quality image. The archive cover is always 1200 × 750 px (16:10); the full image remains available in the article. JPEG, PNG or WebP, up to 8 MB.</small></label>' .
         stf_input('Cover photo description', 'cover_alt', $item['cover_alt'] ?? '', 'text', 'Describe the visible photo for accessibility.');
     $form .= '<div class="cover-crop-editor" data-cover-crop data-source="' . stf_h(!empty($item['cover']) ? stf_admin_image_url($item['cover']) : '') . '"><div class="crop-stage"><canvas width="1200" height="750" aria-label="Cover crop preview"></canvas><span class="crop-placeholder">Choose a cover photo to position it here</span></div><div class="crop-controls"><label>Zoom <input type="range" min="1" max="3" step="0.01" value="1" data-crop-zoom></label><span>Drag the image to position it in the 1200 × 750 px frame.</span></div><input type="file" name="cover_crop_file" accept="image/webp" hidden data-cover-crop-file></div>';
     $currentLayout = $item['cover_layout'] ?? 'auto';
-    $form .= '<label class="field">Cover presentation<select name="cover_layout">';
+    $form .= '<details class="editor-options"><summary>More cover options</summary><label class="field">Cover presentation<select name="cover_layout">';
     foreach (['auto' => 'Automatic from photo shape', 'wide' => 'Wide photo', 'square' => 'Square artwork', 'poster' => 'Portrait poster'] as $value => $label) {
         $form .= '<option value="' . $value . '"' . ($currentLayout === $value ? ' selected' : '') . '>' . $label . '</option>';
     }
     $form .= '</select><small>Portrait posters stay fully visible, with event details below. Click any published image to enlarge it in a lightbox.</small></label>';
-    $form .= '<label class="field checkbox-field"><input type="checkbox" name="show_cover" value="1"' . (!array_key_exists('show_cover', $item) || $item['show_cover'] ? ' checked' : '') . '> Show cover image at the top of the post</label></div>';
-    $form .= '<div class="panel"><h2>Page blocks</h2><p class="lede">Build the story in order. Add text, images, galleries, details or buttons, then move each block up or down.</p><div id="editor-blocks">';
+    $form .= '<label class="field checkbox-field"><input type="checkbox" name="show_cover" value="1"' . (!array_key_exists('show_cover', $item) || $item['show_cover'] ? ' checked' : '') . '> Show cover image at the top of the post</label></details></div>';
+    $form .= '<div class="panel editor-content"><p class="step-label">Step 3 · Article</p><h2>Write your post</h2><p class="panel-intro">Start with the text below. A few short paragraphs are enough. Add photos, a gallery or a button only when you need them.</p><div id="editor-blocks"' . (count(stf_editor_blocks($item)) > 1 ? ' class="expanded"' : '') . '>';
     foreach (stf_editor_blocks($item) as $i => $block) { $form .= stf_block_editor($block, 'b' . $i); }
-    $form .= '</div><div class="block-add" aria-label="Add content block">';
+    $form .= '</div><button class="editor-expand" type="button" id="editor-expand" aria-expanded="' . (count(stf_editor_blocks($item)) > 1 ? 'true' : 'false') . '">' . (count(stf_editor_blocks($item)) > 1 ? 'Hide additional content tools' : '+ Add photos, gallery, details or buttons') . '</button><div class="block-add" aria-label="Add content block">';
     foreach (['text' => '+ Text', 'image' => '+ Image', 'gallery' => '+ Gallery', 'details' => '+ Details', 'button' => '+ Button'] as $type => $label) {
         $form .= '<button class="button secondary" type="button" data-add-block="' . $type . '">' . $label . '</button>';
     }
     $form .= '</div><small class="muted">Images are optional. Each image opens in a lightbox; buttons can link to WhatsApp or any full https URL.</small></div>';
-    $form .= '<div class="panel"><h2>Source</h2>' . stf_input('Original source link', 'source_url', $item['source_url'] ?? '', 'url', 'Optional link to the original announcement.') . '</div>';
+    $form .= '<details class="panel editor-options"><summary>Source link (optional)</summary>' . stf_input('Original source link', 'source_url', $item['source_url'] ?? '', 'url', 'Optional link to the original announcement.') . '</details>';
     foreach (['text', 'image', 'gallery', 'details', 'button'] as $type) {
         $form .= '<template id="block-template-' . $type . '">' . stf_block_editor(['type' => $type], '__ID__') . '</template>';
     }
     $isDraft = !empty($item['draft']);
-    $form .= '<div class="panel"><h2>Visibility</h2><label class="field">Status<select name="status"><option value="draft"' . ($isDraft ? ' selected' : '') . '>Draft — private preview only</option><option value="published"' . (!$isDraft ? ' selected' : '') . '>Published — show on website</option></select></label><button class="button" type="submit">Save ' . $title . ' →</button></div><button class="floating-preview" type="submit" formaction="/post-admin/?action=preview_form" formtarget="_blank" title="Preview current changes without publishing">Preview ↗</button></form>';
+    $form .= '<div class="panel publish-panel"><p class="step-label">Step 4 · Finish</p><h2>Preview and publish</h2><p class="panel-intro">Preview opens in a new tab. Save draft keeps the post private. Publish makes it visible on the PHP website.</p><div class="publish-actions"><button class="button secondary" type="submit" formaction="/post-admin/?action=preview_form" formtarget="_blank">Preview page ↗</button><button class="button secondary" type="submit" name="status" value="draft">' . ($isDraft ? 'Save draft' : 'Move to draft') . '</button><button class="button" type="submit" name="status" value="published">' . ($isDraft ? 'Publish post' : 'Save published changes') . ' →</button></div></div><button class="floating-preview" type="submit" formaction="/post-admin/?action=preview_form" formtarget="_blank" title="Preview current changes without publishing">Preview ↗</button></form>';
     $preview = '<button class="button secondary preview-top" form="post-editor-form" type="submit" formaction="/post-admin/?action=preview_form" formtarget="_blank">Preview current changes ↗</button>';
     if ($slug) { $preview .= '<a class="button secondary" href="/post-admin/?action=preview&kind=' . $kind . '&slug=' . rawurlencode($slug) . '" target="_blank" rel="noopener">View saved version ↗</a>'; }
-    stf_layout(ucfirst($title), '<p class="pill">' . ($slug ? 'Edit' : ($duplicate ? 'Duplicate' : 'New')) . ' ' . $title . '</p><h1>' . ($slug ? 'Edit ' : 'Create a ') . $title . '</h1><p class="lede">Arrange the content blocks, preview the page, and publish when ready.</p>' . $notice . '<div class="actions">' . $preview . '<a class="button secondary" href="/post-admin/?kind=' . $kind . '">← ' . ($kind === 'news' ? 'News' : 'Events') . '</a></div>' . $form);
+    stf_layout(ucfirst($title), '<p class="pill">' . ($slug ? 'Edit' : ($duplicate ? 'Duplicate' : 'New')) . ' ' . $title . '</p><h1>' . ($slug ? 'Edit ' : 'Create a ') . $title . '</h1><p class="lede">Fill in the details, write your post, then preview it before publishing.</p>' . $notice . '<div class="actions">' . $preview . '<a class="button secondary" href="/post-admin/?kind=' . $kind . '">← ' . ($kind === 'news' ? 'News' : 'Events') . '</a></div>' . $form);
 }
 
 function stf_cleanup_preview_uploads(): void {

@@ -35,5 +35,24 @@
 .audit-history{margin-top:9px;color:#6e5058;font-size:13px}
 .audit-history summary{width:max-content;cursor:pointer;color:#8f1228;font-weight:700}
 .audit-history ol{padding-left:20px;margin:8px 0}
+.editor-steps{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 26px}
+.editor-steps span{display:inline-flex;align-items:center;gap:8px;padding:8px 13px;background:#fff;border:1px solid #eadbd6;border-radius:999px;color:#5e4b4f;font-size:13px;font-weight:700}
+.editor-steps b{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#8f1228;color:#fff;font-size:12px}
+.step-label{margin:0 0 8px;color:#8f1228;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+.panel-intro{max-width:720px;margin:-4px 0 24px;color:#6e5b5f}
+.editor-content .editor-block:first-child{margin-top:0}
+#editor-blocks:not(.expanded) .editor-block:not(:first-child){display:none}
+.editor-content:has(#editor-blocks:not(.expanded)) .block-add{display:none}
+.editor-expand{display:block;width:100%;padding:15px 18px;border:1px dashed #cbaeb2;border-radius:12px;background:#fff9f7;color:#8f1228;font:700 15px/1.4 system-ui;text-align:left;cursor:pointer}
+.editor-expand:hover{background:#f8eeeb}
+.editor-options summary{color:#8f1228;font-size:15px;font-weight:700;cursor:pointer}
+.editor-options[open] summary{margin-bottom:20px}
+.publish-actions{display:flex;flex-wrap:wrap;gap:12px}
+.publish-actions .button{font-size:15px;padding:14px 22px}
+.publish-panel{border-color:#d7b8bc;background:#fffcfb}
+.row-more{margin-top:10px;font-size:13px;color:#6e5058}
+.row-more summary{width:max-content;cursor:pointer;color:#8f1228;font-weight:700}
+.row-more>a{display:inline-block;margin:10px 0 4px;font-weight:700}
+.row-more .audit-line{line-height:1.5}
 @media(max-width:1450px){.floating-preview{display:none}.preview-top{display:inline-flex!important}}
-@media(max-width:700px){.editor-block{padding:16px}.block-heading{align-items:flex-start;flex-direction:column}.crop-controls{align-items:flex-start;flex-direction:column}}
+@media(max-width:700px){.editor-block{padding:16px}.block-heading{align-items:flex-start;flex-direction:column}.crop-controls{align-items:flex-start;flex-direction:column}.editor-steps{gap:6px}.editor-steps span{font-size:12px;padding:6px 9px}.publish-actions{flex-direction:column}.publish-actions .button{width:100%;text-align:center}}

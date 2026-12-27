@@ -23,6 +23,13 @@ Do not run `prepare_selfhost.py` over an initialized bundle: it refuses to overw
 
 ## Content format
 
+### Quick posting flow
+
+1. Sign in at `/post-admin/`, then choose **New story** or **New event**. News and Events have separate management lists.
+2. Add a title, short summary and date. Choose a cover photo if available, and write the article in the first text block. A cover image is optional.
+3. Use **Preview page** to check the layout without saving or publishing. Use **Save draft** to keep it private, or **Publish post** to make it visible on the PHP-hosted website.
+4. Open **More actions & activity** beside an existing post to duplicate it or review its author history. Use **Add photos, gallery, details or buttons** only when the article needs extra sections.
+
 Each entry has a headline, short summary and publication date. The page editor uses ordered blocks: text, a single image, a gallery, a text details list, or a custom button. Add, remove and move blocks to build the page. A single image can be small, medium or full article width and aligned left, centre or right; a gallery can use two or three columns and contain up to 20 images. Images are optional, and published images open in an in-page lightbox. Each button has editable text, appearance, icon and full link. A WhatsApp button accepts a prefilled message; when left empty, the post title is used. An optional expiry time in Malaysia time disables the button after that moment. The cover image can also be hidden on the detail page. News can have up to eight categories: type a category and press Enter to add the next one. Events can add dates, time, venue, location and registration link. The standard event detail strip can be hidden when the author wants to place those details in a text Details block instead. A draft is absent from the public pages and sitemap; its preview requires a staff session.
 
 The archive cover has a fixed **1200 × 750 pixel (16:10)** format. Upload a JPEG, PNG or WebP up to 8 MB, then drag to pan and use the zoom slider to frame it. The server validates the file and makes a 1200 × 750 WebP cover, trying progressively smaller quality settings toward a 230 KB target. The uncropped article image is separately resized to at most 1600 pixels on its longest side and converted to WebP toward a 480 KB target. These are targets, not absolute limits: very detailed images can remain larger at the minimum quality setting. Use a source image at least 1200 × 750 pixels for the sharpest cover.

@@ -2,8 +2,16 @@ const blockList = document.querySelector('#editor-blocks');
 
 if (blockList) {
   let nextBlock = 0;
+  const expandButton = document.querySelector('#editor-expand');
+  const setExpanded = expanded => {
+    blockList.classList.toggle('expanded', expanded);
+    expandButton?.setAttribute('aria-expanded', String(expanded));
+    if (expandButton) expandButton.textContent = expanded ? 'Hide additional content tools' : '+ Add photos, gallery, details or buttons';
+  };
+  expandButton?.addEventListener('click', () => setExpanded(!blockList.classList.contains('expanded')));
   document.querySelectorAll('[data-add-block]').forEach(button => {
     button.addEventListener('click', () => {
+      setExpanded(true);
       const type = button.dataset.addBlock;
       const template = document.querySelector(`#block-template-${type}`);
       if (!template || blockList.children.length >= 40) return;
