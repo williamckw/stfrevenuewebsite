@@ -372,6 +372,63 @@
     @media(max-width:430px){.logo{width:116px}.nav-actions{gap:8px}.contact-btn{display:inline-flex;padding:9px 11px;font-size:10px}.language-picker{display:none}}
     @media(max-width:350px){.hero-arrow{top:24%}.hero-slide:first-child .eyebrow{font-size:10px;letter-spacing:.1em;white-space:nowrap}}
     @media(prefers-reduced-motion:reduce){.menu-btn span,.language-picker summary svg{transition:none}}
+    /* Keep the homepage navigation in step with the inner pages. */
+    .site-header{background:#fffdfbec}
+    .nav-wrap{height:92px;gap:clamp(10px,1.35vw,20px)}
+    .logo{width:138px}
+    .main-nav{flex:1 1 750px;justify-content:flex-end;gap:0;max-width:750px;margin-left:auto}
+    .main-nav a{display:flex;align-items:center;justify-content:center;position:relative;min-height:44px;padding:8px clamp(8px,.75vw,11px);color:#34282a;font-size:clamp(11px,.88vw,13px);line-height:1.25;text-align:center}
+    .main-nav a+a:before{content:"";position:absolute;top:29%;bottom:29%;left:0;width:1px;background:#dfd0cd}
+    .main-nav a:hover,.main-nav a[aria-current]{color:var(--wine)}
+    .nav-actions{gap:clamp(10px,1.35vw,20px);margin-left:0}
+    .language-picker summary{min-width:58px}
+    .language-picker summary .language-globe{width:15px;height:15px;stroke-width:1.8}
+    .language-picker summary .nav-chevron{width:10px;height:10px}
+    .contact-btn{padding:11px 17px;font-size:13px;white-space:nowrap}
+    @media(max-width:1250px){
+      .nav-wrap{height:82px}
+      .logo{width:132px}
+      .main-nav{flex:none;max-width:none;margin:0;justify-content:stretch}
+      .main-nav a{justify-content:space-between;min-height:48px;padding:12px 4px;font-size:15px;text-align:left}
+      .main-nav a+a:before{display:none}
+      .nav-actions{margin-left:auto}
+      .language-picker{margin-left:auto}
+    }
+    @media(max-width:700px){.nav-wrap{height:76px}.logo{width:126px}.contact-btn{padding:9px 13px;font-size:11px}}
+    @media(max-width:430px){.logo{width:116px}.contact-btn{padding:9px 11px;font-size:10px}}
+    /* Programme details are optional reading, with the full guides one tap away. */
+    .programme{transition:transform .3s ease,box-shadow .3s ease,border-color .3s ease}
+    .programme:hover,.programme:focus-within{transform:translateY(-7px);border-color:#c99fa0;box-shadow:0 25px 45px #3b211428}
+    .programme-visual img{transition:transform .55s ease}
+    .programme:hover .programme-visual img,.programme:focus-within .programme-visual img{transform:scale(1.045)}
+    .programme-visual-hit{position:absolute;z-index:2;inset:0;width:100%;border:0;background:transparent;cursor:pointer}
+    .programme-visual-hit:focus-visible{outline:3px solid #fff;outline-offset:-7px}
+    .programme-actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:auto}
+    .programme-actions .text-link{margin:0}
+    .programme-detail-trigger{border:1px solid var(--wine);border-radius:999px;background:#fff;color:var(--wine);padding:10px 16px;font-size:13px;font-weight:800;transition:background .2s,color .2s,transform .2s}
+    .programme-detail-trigger:hover{background:var(--wine);color:#fff;transform:translateY(-2px)}
+    .programme-detail-trigger:focus-visible,.programme-dialog button:focus-visible,.programme-dialog a:focus-visible{outline:3px solid #b71d34;outline-offset:3px}
+    .programme-dialog{width:min(850px,calc(100% - 32px));max-height:min(90vh,900px);max-height:min(90dvh,900px);padding:0;border:1px solid #e4d5ce;border-radius:24px;background:#fffdfb;color:var(--ink);box-shadow:0 25px 80px #23121a70;overflow:auto;overscroll-behavior:contain}
+    .programme-dialog::backdrop{background:#1d1115b8;backdrop-filter:blur(5px)}
+    .programme-dialog-inner{padding:clamp(25px,4.8vw,54px)}
+    .programme-dialog-close{position:sticky;top:0;float:right;z-index:1;display:grid;place-items:center;width:40px;height:40px;margin:-8px -8px 0 12px;border:1px solid #e0d0cb;border-radius:50%;background:#fff;color:var(--wine);font-size:23px;line-height:1}
+    .programme-dialog .eyebrow{margin-bottom:10px}
+    .programme-dialog h2{max-width:670px;font-size:clamp(32px,4vw,47px);margin-bottom:15px}
+    .programme-dialog-lede{max-width:690px;font-size:16px;line-height:1.65;margin-bottom:27px}
+    .programme-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:25px}
+    .programme-detail-grid>div{padding:17px 19px;border:1px solid #eaded7;border-radius:14px;background:#fbf5f1}
+    .programme-detail-grid small{display:block;color:var(--wine);font-size:11px;font-weight:800;letter-spacing:.11em;text-transform:uppercase;margin-bottom:6px}
+    .programme-detail-grid strong{display:block;font-size:16px;line-height:1.35}
+    .programme-dialog h3{font-size:18px;margin:0 0 8px}
+    .programme-dialog ul{display:grid;gap:7px;padding-left:22px;margin:0 0 22px;color:#52474a;font-size:14px;line-height:1.55}
+    .programme-dialog .detail-note{font-size:12px;line-height:1.5;margin:0 0 24px}
+    .programme-dialog .detail-note a{color:var(--wine);text-decoration:underline;text-underline-offset:2px}
+    .programme-dialog-actions{display:flex;flex-wrap:wrap;gap:12px}
+    .programme-dialog-actions .btn{font-size:13px}
+    .programme-dialog .btn.outline{background:#fffdfb}
+    body.programme-dialog-open{overflow:hidden}
+    @media(max-width:700px){.programme:hover,.programme:focus-within{transform:none}.programme-detail-grid{grid-template-columns:1fr}.programme-dialog-actions .btn{width:100%}}
+    @media(prefers-reduced-motion:reduce){.programme,.programme-visual img,.programme-detail-trigger{transition:none}.programme:hover .programme-visual img,.programme:focus-within .programme-visual img{transform:none}}
   </style>
 </head>
 <body>
@@ -380,7 +437,7 @@
   <header class="site-header">
     <div class="nav-wrap"><a class="logo" href="#top" aria-label="STF Revenue homepage"><img src="assets/stf-logo.webp" alt="STF Revenue" width="300" height="134"></a>
       <nav class="main-nav" id="nav" aria-label="Main navigation"><a href="#top" aria-current="page">Home</a><a href="about.html">About Us</a><a href="mm2h.html">MM2H</a><a href="pvip.html">PVIP</a><a href="updates.html">News &amp; Events</a><a href="why-malaysia.html">Why Malaysia</a><a href="faq.html">FAQs</a></nav>
-      <div class="nav-actions"><details class="language-picker"><summary aria-label="Select language"><span>EN</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="language-menu"><span aria-current="true">English <small>Current</small></span><span class="language-option" aria-disabled="true" lang="zh-Hans">简体中文 <small>Coming soon</small></span><span class="language-option" aria-disabled="true" lang="ms">Bahasa Malaysia <small>Coming soon</small></span></div></details><a class="contact-btn" href="contact.html">Contact Us ↗</a><button class="menu-btn" type="button" aria-label="Open menu" aria-controls="nav" aria-expanded="false"><span></span><span></span><span></span></button></div>
+      <div class="nav-actions"><details class="language-picker"><summary aria-label="Select language"><svg class="language-globe" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2c-6 5-6 15 0 20m0-20c6 5 6 15 0 20"/></svg><span>EN</span><svg class="nav-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="language-menu"><span aria-current="true">English <small>Current</small></span><span class="language-option" aria-disabled="true" lang="zh-Hans">简体中文 <small>Coming soon</small></span><span class="language-option" aria-disabled="true" lang="ms">Bahasa Malaysia <small>Coming soon</small></span></div></details><a class="contact-btn" href="contact.html">Contact Us</a><button class="menu-btn" type="button" aria-label="Open menu" aria-controls="nav" aria-expanded="false"><span></span><span></span><span></span></button></div>
     </div>
   </header>
 
@@ -458,27 +515,65 @@
             <div class="programme-visual">
               <img src="assets/mockup-mm2h-family-veranda.webp" width="1200" height="676" loading="lazy" alt="Family relaxing at a Malaysian home">
               <div class="programme-visual-copy"><small>01 · LONG-TERM RESIDENCY</small><h3>Malaysia My Second Home</h3><p>A residency pathway with categories for different life plans.</p></div>
+              <button class="programme-visual-hit" type="button" data-programme-dialog="mm2h-details" aria-haspopup="dialog" aria-label="See Malaysia My Second Home details"></button>
             </div>
             <div class="programme-body">
               <p class="programme-prompt">What to review for MM2H</p>
               <ul><li>Silver, Gold, Platinum and SEZ/SFZ category rules</li><li>Fixed deposit, property and stay conditions</li><li>Dependants, renewals and permitted activities</li></ul>
-              <a class="text-link" href="mm2h.html">Explore MM2H <span aria-hidden="true">→</span></a>
+              <div class="programme-actions"><button class="programme-detail-trigger" type="button" data-programme-dialog="mm2h-details" aria-haspopup="dialog">View key details →</button><a class="text-link" href="mm2h.html">Full MM2H guide <span aria-hidden="true">↗</span></a></div>
             </div>
           </article>
           <article class="programme reveal">
             <div class="programme-visual">
               <img src="assets/mockup-pvip-investment.webp" width="1200" height="675" loading="lazy" alt="Kuala Lumpur business facilities and skyline">
               <div class="programme-visual-copy"><small>02 · PREMIUM VISA</small><h3>Premium Visa Programme</h3><p>A separate route for eligible people planning life and business here.</p></div>
+              <button class="programme-visual-hit" type="button" data-programme-dialog="pvip-details" aria-haspopup="dialog" aria-label="See Premium Visa Programme details"></button>
             </div>
             <div class="programme-body">
               <p class="programme-prompt">What to review for PVIP</p>
               <ul><li>Income, fixed deposit and government fees</li><li>Family inclusion and permitted activities</li><li>Pass duration, endorsement and renewal steps</li></ul>
-              <a class="text-link" href="pvip.html">Explore PVIP <span aria-hidden="true">→</span></a>
+              <div class="programme-actions"><button class="programme-detail-trigger" type="button" data-programme-dialog="pvip-details" aria-haspopup="dialog">View key details →</button><a class="text-link" href="pvip.html">Full PVIP guide <span aria-hidden="true">↗</span></a></div>
             </div>
           </article>
         </div>
         <p class="compare-line"><a class="btn outline" href="compare-mm2h-pvip.html">Compare MM2H &amp; PVIP <span aria-hidden="true">→</span></a></p>
       </div>
+      <dialog class="programme-dialog" id="mm2h-details" aria-labelledby="mm2h-dialog-title">
+        <div class="programme-dialog-inner">
+          <button class="programme-dialog-close" type="button" aria-label="Close MM2H details">×</button>
+          <p class="eyebrow">MALAYSIA MY SECOND HOME</p>
+          <h2 id="mm2h-dialog-title">Choose the category that fits your life plan.</h2>
+          <p class="programme-dialog-lede">MM2H has four categories. Each has its own pass term, deposit and residential purchase requirement, so the right starting point depends on your budget, age and intended activities.</p>
+          <div class="programme-detail-grid">
+            <div><small>Categories &amp; terms</small><strong>Silver 5 years · Gold 15 · Platinum 20 · SEZ/SFZ 10</strong></div>
+            <div><small>Fixed deposit</small><strong>USD32,000 to USD1 million, depending on category and age</strong></div>
+            <div><small>Property</small><strong>A qualifying residential purchase is required; thresholds differ by category</strong></div>
+            <div><small>Time in Malaysia</small><strong>Applicants below 50 should review the 90-day annual stay rule</strong></div>
+          </div>
+          <h3>Discuss these before applying</h3>
+          <ul><li>Which family members can join, and what documents each person needs.</li><li>Whether your proposed work or business activity is allowed under the selected category.</li><li>Government fees, STF fees, property costs and the deposit as separate commitments.</li></ul>
+          <p class="detail-note">Programme rules can change. Figures above are a planning summary; confirm your category against the <a href="https://www.mm2h.gov.my/category/overview/">official MM2H requirements</a> before making a payment.</p>
+          <div class="programme-dialog-actions"><a class="btn wine" href="mm2h.html">Read the full MM2H guide ↗</a><a class="btn outline" href="compare-mm2h-pvip.html">Compare with PVIP →</a></div>
+        </div>
+      </dialog>
+      <dialog class="programme-dialog" id="pvip-details" aria-labelledby="pvip-dialog-title">
+        <div class="programme-dialog-inner">
+          <button class="programme-dialog-close" type="button" aria-label="Close PVIP details">×</button>
+          <p class="eyebrow">PREMIUM VISA PROGRAMME</p>
+          <h2 id="pvip-dialog-title">Plan for residence and permitted activities.</h2>
+          <p class="programme-dialog-lede">PVIP is a separate long-term route for eligible investors, entrepreneurs and international talent. Its financial commitments and endorsement process differ from MM2H.</p>
+          <div class="programme-detail-grid">
+            <div><small>Approval period</small><strong>Up to 20 years, with endorsements in four five-year stages</strong></div>
+            <div><small>Financial test</small><strong>RM1 million fixed deposit and a stated income test</strong></div>
+            <div><small>Participation fee</small><strong>RM200,000 for the principal; dependant and annual pass fees are separate</strong></div>
+            <div><small>Annual stay</small><strong>No minimum stay is stated in the official PVIP FAQ</strong></div>
+          </div>
+          <h3>Discuss these before applying</h3>
+          <ul><li>How your income and supporting financial evidence will be assessed.</li><li>Which dependants are eligible and the cost and duration of their passes.</li><li>Any additional approvals needed for employment, business or a property purchase.</li></ul>
+          <p class="detail-note">This is a planning summary, not an eligibility decision. Confirm the current <a href="https://imigresen-online.imi.gov.my/eservices/doc/FAQ_PVIP.pdf">Immigration PVIP FAQ</a>, fee schedule and your personal circumstances before applying.</p>
+          <div class="programme-dialog-actions"><a class="btn wine" href="pvip.html">Read the full PVIP guide ↗</a><a class="btn outline" href="compare-mm2h-pvip.html">Compare with MM2H →</a></div>
+        </div>
+      </dialog>
     </section>
 
     <section class="section soft" id="business"><div class="wrap business-panel reveal"><img src="assets/mockup-business-connections.webp" width="1440" height="810" loading="lazy" alt="Concept image of an entrepreneur discussing a business plan with an adviser"><div class="business-copy"><p class="eyebrow light">BUILD &amp; CONNECT</p><h2>Your business needs more than a company number.</h2><p>Explore company incorporation, licences, halal certification support and business development. STF can help frame the plan and coordinate relevant professional or industry introductions, subject to each partner's role and approval.</p><div class="business-points"><div><b>Set up</b><span>Company structure and incorporation steps</span></div><div><b>Operate</b><span>Licensing and regulatory guidance</span></div><div><b>Connect</b><span>Introductions to relevant people and networks</span></div><div><b>Grow</b><span>Halal and market-development support</span></div></div><a class="btn light" href="business-expansion.html">Explore Business Support ↗</a></div></div><div class="wrap connection-ribbon reveal"><b>How a business connection starts</b><span>Share your goal → identify relevant specialists or industry contacts → arrange an introduction → agree the next step directly with them.</span></div></section>
@@ -849,6 +944,32 @@
         nav.classList.remove('open');
         menu.setAttribute('aria-expanded', 'false');
         menu.setAttribute('aria-label', 'Open menu');
+      });
+
+      document.querySelectorAll('[data-programme-dialog]').forEach(trigger => {
+        const dialog = document.getElementById(trigger.dataset.programmeDialog);
+        if (!dialog) return;
+        trigger.addEventListener('click', () => {
+          dialog.returnFocusTo = trigger;
+          if (typeof dialog.showModal === 'function') dialog.showModal();
+          else dialog.setAttribute('open', '');
+          document.body.classList.add('programme-dialog-open');
+          dialog.querySelector('.programme-dialog-close').focus();
+        });
+      });
+      document.querySelectorAll('.programme-dialog').forEach(dialog => {
+        const close = () => {
+          if (typeof dialog.close === 'function') dialog.close();
+          else dialog.removeAttribute('open');
+          document.body.classList.remove('programme-dialog-open');
+          dialog.returnFocusTo?.focus();
+        };
+        dialog.querySelector('.programme-dialog-close').addEventListener('click', close);
+        dialog.addEventListener('click', event => { if (event.target === dialog) close(); });
+        dialog.addEventListener('close', () => {
+          document.body.classList.remove('programme-dialog-open');
+          dialog.returnFocusTo?.focus();
+        });
       });
 
       const scrollProgress = document.querySelector('.scroll-progress');
