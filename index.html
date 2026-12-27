@@ -374,7 +374,7 @@
     @media(prefers-reduced-motion:reduce){.menu-btn span,.language-picker summary svg{transition:none}}
     /* Keep the homepage navigation in step with the inner pages. */
     .site-header{background:#fffdfbec}
-    .nav-wrap{height:92px;gap:clamp(10px,1.35vw,20px)}
+    .nav-wrap{height:91px;gap:clamp(10px,1.35vw,20px)}
     .logo{width:138px}
     .main-nav{flex:1 1 750px;justify-content:flex-end;gap:0;max-width:750px;margin-left:auto}
     .main-nav a{display:flex;align-items:center;justify-content:center;position:relative;min-height:44px;padding:8px clamp(8px,.75vw,11px);color:#34282a;font-size:clamp(11px,.88vw,13px);line-height:1.25;text-align:center}
@@ -386,7 +386,7 @@
     .language-picker summary .nav-chevron{width:10px;height:10px}
     .contact-btn{padding:11px 17px;font-size:13px;white-space:nowrap}
     @media(max-width:1250px){
-      .nav-wrap{height:82px}
+      .nav-wrap{height:81px}
       .logo{width:132px}
       .main-nav{flex:none;max-width:none;margin:0;justify-content:stretch}
       .main-nav a{justify-content:space-between;min-height:48px;padding:12px 4px;font-size:15px;text-align:left}
@@ -394,8 +394,23 @@
       .nav-actions{margin-left:auto}
       .language-picker{margin-left:auto}
     }
-    @media(max-width:700px){.nav-wrap{height:76px}.logo{width:126px}.contact-btn{padding:9px 13px;font-size:11px}}
+    @media(max-width:700px){.nav-wrap{height:75px}.logo{width:126px}.contact-btn{padding:9px 13px;font-size:11px}}
     @media(max-width:430px){.logo{width:116px}.contact-btn{padding:9px 11px;font-size:10px}}
+    /* Use the same content gutter as the sections, and separate the hero from what follows. */
+    .hero-content h1,.hero-content h2{max-width:670px;text-wrap:balance}
+    .hero-arrow.prev{left:auto;right:72px}
+    .hero-arrow.next{right:18px}
+    .trust{margin-top:0;padding-top:24px;background:var(--white)}
+    .solutions-section{padding-top:92px}
+    @media(max-width:700px){
+      .hero-content{width:calc(100% - 38px)}
+      .hero-content h1,.hero-content h2{max-width:100%}
+      .hero-arrow{top:24%}
+      .hero-arrow.prev{left:10px;right:auto}
+      .hero-arrow.next{right:10px}
+      .trust{padding-top:18px}
+      .solutions-section{padding-top:66px}
+    }
     /* Programme details are optional reading, with the full guides one tap away. */
     .programme{transition:transform .3s ease,box-shadow .3s ease,border-color .3s ease}
     .programme:hover,.programme:focus-within{transform:translateY(-7px);border-color:#c99fa0;box-shadow:0 25px 45px #3b211428}

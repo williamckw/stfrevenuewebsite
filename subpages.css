@@ -463,16 +463,18 @@
  .logo-grid a{height:105px;padding:15px}
 }
 
-/* Match the homepage navigation and footer across public pages. */
+/* Keep the public-page header on the same scale and divider rhythm as home. */
 @media (min-width:1251px){
- .header,.header.scrolled{height:90px;min-height:90px;padding:8px max(27px,calc((100vw - 1330px)/2));gap:clamp(14px,1.55vw,24px)}
- .header .brand-logo{width:144px;max-height:none}
- .header .nav{flex:0 1 auto;align-self:center;width:auto;max-width:none;gap:clamp(12px,1.45vw,21px);margin-left:auto;justify-content:center}
- .header .nav>a{flex:0 0 auto;min-height:44px;padding:0;font-size:13px;font-weight:650}
- .header .nav>a+a:before{display:none}
+ .header,.header.scrolled{height:92px;min-height:92px;padding:8px max(27px,calc((100% - 1330px)/2));gap:clamp(10px,1.35vw,20px)}
+ .header .brand-logo{width:138px;max-height:none}
+ .header .nav{flex:1 1 750px;align-self:stretch;width:auto;max-width:750px;gap:0;margin-left:auto;justify-content:flex-end}
+ .header .nav>a{flex:0 0 auto;min-height:44px;padding:8px clamp(8px,.75vw,11px);font-size:clamp(11px,.88vw,13px);font-weight:650}
+ .header .nav>a+a:before{display:block;background:#dfd0cd}
 }
 @media (min-width:761px) and (max-width:1250px){
- .header,.header.scrolled{height:82px;min-height:82px}
+ .header,.header.scrolled{height:82px;min-height:82px;padding:8px 27px;gap:clamp(10px,1.35vw,20px)}
+ .header .brand-logo{width:132px;max-height:none}
+ .header .contact-button{padding:11px 17px}
 }
 .header{background:#fffdfbec}
 .header .language-picker{margin-left:0}
@@ -480,11 +482,11 @@
 .header .language-picker summary{justify-content:center;gap:5px;min-width:58px;min-height:40px;padding:0 9px;border:1px solid #e9ded9;border-radius:999px;background:#fff;font-weight:650}
 .header .language-picker summary .language-globe{width:15px;height:15px}
 .header .language-picker summary .nav-chevron{width:10px;height:10px}
-.header .contact-button{border-radius:999px;background:#8f1024;box-shadow:none;font-weight:750}
+.header .contact-button{border-radius:999px;background:#8f1024;box-shadow:none;font-size:13px;font-weight:750}
 .header .nav>a:hover,.header .nav>a.active{color:#8f1024}
 .header .nav>a:focus-visible,.header .language-picker summary:focus-visible,.header .menu-toggle:focus-visible,.header .contact-button:focus-visible{outline:2px solid #8f1024;outline-offset:3px}
 @media(max-width:760px){
- .header,.header.scrolled{height:76px;min-height:76px;padding:8px 15px}
+ .header,.header.scrolled{height:76px;min-height:76px;padding:8px 15px;gap:10px}
  .header .brand-logo{width:126px;max-height:none}
  .header .nav{left:auto;right:15px;width:min(370px,calc(100vw - 30px));padding:12px 22px;border:1px solid #eaded8;border-top:0;border-radius:0 0 20px 20px;max-height:calc(100svh - 76px);overflow-y:auto}
  .header .contact-button{padding:9px 13px;font-size:11px}
