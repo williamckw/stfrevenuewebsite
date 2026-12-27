@@ -345,6 +345,34 @@
     @media(prefers-reduced-motion:reduce){.partners-controls .partners-pause{display:none}.partner-link:hover,.partners-controls button:hover{transform:none}}
     .partners-more{text-align:center;margin:14px 0 0}.partners-more a{color:#8f1024;font-size:14px;font-weight:750;text-decoration:underline;text-underline-offset:4px}
   </style>
+  <style>
+    /* Shared navigation scale used on the public pages. */
+    .site-header{position:sticky;top:0;border-bottom:1px solid #e9dfda}
+    .nav-wrap{width:min(1330px,calc(100% - 54px));gap:clamp(14px,1.55vw,24px)}
+    .main-nav{gap:clamp(12px,1.45vw,21px)}
+    .main-nav a{font-weight:650}
+    .language-picker{position:relative;flex:0 0 auto;margin:0;padding:0;border:0}
+    .language-picker summary{display:flex;align-items:center;justify-content:center;gap:5px;min-width:48px;min-height:40px;padding:0 9px;border:1px solid var(--line);border-radius:999px;background:#fff;list-style:none;color:#34282a;font-size:12px;font-weight:650;cursor:pointer}
+    .language-picker summary::-webkit-details-marker{display:none}
+    .language-picker summary svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+    .language-picker[open] summary svg{transform:rotate(180deg)}
+    .language-picker .language-menu{position:absolute;z-index:45;top:calc(100% + 9px);right:0;min-width:250px;padding:15px 17px;border:1px solid #eadbd6;border-radius:14px;background:#fffdfb;box-shadow:0 15px 35px #32131b24}
+    .language-picker .language-menu>span{display:flex;justify-content:space-between;gap:14px;color:var(--wine);font-size:13px;font-weight:700}
+    .language-picker .language-menu>span+span{margin-top:10px;padding-top:10px;border-top:1px solid #eee3df}
+    .language-picker .language-menu small{color:#806c6e;font-size:11px;font-weight:400}
+    .language-picker .language-menu .language-option{color:#736265;font-size:12px;font-weight:500}
+    .menu-btn{width:42px;height:42px;padding:8px;align-items:center;justify-content:center;flex-direction:column;gap:4px;border:1px solid #e9dcd7;border-radius:50%;background:#fff8f5}
+    .menu-btn span{display:block;width:21px;height:2px;background:var(--wine);transition:transform .25s,opacity .2s}
+    .menu-btn[aria-expanded="true"] span:first-child{transform:translateY(6px) rotate(45deg)}
+    .menu-btn[aria-expanded="true"] span:nth-child(2){opacity:0}
+    .menu-btn[aria-expanded="true"] span:last-child{transform:translateY(-6px) rotate(-45deg)}
+    .main-nav a:focus-visible,.language-picker summary:focus-visible,.menu-btn:focus-visible,.contact-btn:focus-visible{outline:2px solid var(--wine);outline-offset:3px}
+    @media(max-width:1250px){.main-nav{display:none;position:absolute;top:100%;right:24px;left:auto;width:min(370px,calc(100vw - 48px));padding:12px 22px;border:1px solid #eaded8;border-top:0;border-radius:0 0 20px 20px;background:#fffdfb;box-shadow:0 14px 24px #32131b1c;max-height:calc(100svh - 74px);overflow-y:auto;flex-direction:column;align-items:stretch;gap:0;white-space:normal}.main-nav.open{display:flex}.main-nav a{min-height:48px;padding:12px 4px;border-bottom:1px solid var(--line);font-size:15px}.menu-btn{display:flex}}
+    @media(max-width:700px){.nav-wrap{width:calc(100% - 30px);height:76px}.logo{width:126px}.nav-actions{gap:9px}.main-nav{right:15px}.contact-btn{display:inline-flex;padding:9px 13px;font-size:11px}}
+    @media(max-width:430px){.logo{width:116px}.nav-actions{gap:8px}.contact-btn{display:inline-flex;padding:9px 11px;font-size:10px}.language-picker{display:none}}
+    @media(max-width:350px){.hero-arrow{top:24%}.hero-slide:first-child .eyebrow{font-size:10px;letter-spacing:.1em;white-space:nowrap}}
+    @media(prefers-reduced-motion:reduce){.menu-btn span,.language-picker summary svg{transition:none}}
+  </style>
 </head>
 <body>
   <!-- TRACKING_BODY_START --><!-- TRACKING_BODY_END -->
@@ -352,7 +380,7 @@
   <header class="site-header">
     <div class="nav-wrap"><a class="logo" href="#top" aria-label="STF Revenue homepage"><img src="assets/stf-logo.webp" alt="STF Revenue" width="300" height="134"></a>
       <nav class="main-nav" id="nav" aria-label="Main navigation"><a href="#top" aria-current="page">Home</a><a href="about.html">About Us</a><a href="mm2h.html">MM2H</a><a href="pvip.html">PVIP</a><a href="updates.html">News &amp; Events</a><a href="why-malaysia.html">Why Malaysia</a><a href="faq.html">FAQs</a></nav>
-      <div class="nav-actions"><span class="lang" aria-label="English">EN</span><a class="contact-btn" href="contact.html">Contact Us ↗</a><button class="menu-btn" type="button" aria-label="Open menu" aria-controls="nav" aria-expanded="false">☰</button></div>
+      <div class="nav-actions"><details class="language-picker"><summary aria-label="Select language"><span>EN</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="language-menu"><span aria-current="true">English <small>Current</small></span><span class="language-option" aria-disabled="true" lang="zh-Hans">简体中文 <small>Coming soon</small></span><span class="language-option" aria-disabled="true" lang="ms">Bahasa Malaysia <small>Coming soon</small></span></div></details><a class="contact-btn" href="contact.html">Contact Us ↗</a><button class="menu-btn" type="button" aria-label="Open menu" aria-controls="nav" aria-expanded="false"><span></span><span></span><span></span></button></div>
     </div>
   </header>
 
@@ -799,7 +827,29 @@
       nav.querySelectorAll('a').forEach(link => link.addEventListener('click', () => {
         nav.classList.remove('open');
         menu.setAttribute('aria-expanded', 'false');
+        menu.setAttribute('aria-label', 'Open menu');
       }));
+      const languagePicker = document.querySelector('.language-picker');
+      document.addEventListener('click', event => {
+        if (!nav.contains(event.target) && !menu.contains(event.target)) {
+          nav.classList.remove('open');
+          menu.setAttribute('aria-expanded', 'false');
+          menu.setAttribute('aria-label', 'Open menu');
+        }
+        if (languagePicker && !languagePicker.contains(event.target)) languagePicker.open = false;
+      });
+      document.addEventListener('keydown', event => {
+        if (event.key !== 'Escape') return;
+        nav.classList.remove('open');
+        menu.setAttribute('aria-expanded', 'false');
+        menu.setAttribute('aria-label', 'Open menu');
+        if (languagePicker?.open) languagePicker.open = false;
+      });
+      window.matchMedia('(min-width: 1251px)').addEventListener('change', () => {
+        nav.classList.remove('open');
+        menu.setAttribute('aria-expanded', 'false');
+        menu.setAttribute('aria-label', 'Open menu');
+      });
 
       const scrollProgress = document.querySelector('.scroll-progress');
       function updateScrollProgress() {

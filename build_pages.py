@@ -8,7 +8,7 @@ FOOTER = f'''<footer class="site-footer"><div class="footer-top">
 <div class="footer-brand"><a class="brand" href="index.html" aria-label="STF Revenue home"><img class="brand-logo" src="{LOGO}" alt="STF Revenue (MM2H) Sdn Bhd"></a><p>Thoughtful guidance for living, investing and building your future in Malaysia.</p><a class="footer-contact-link" href="contact.html">Start a conversation <span aria-hidden="true">↗</span></a></div>
 <div class="footer-column"><h3>Explore</h3><nav aria-label="Explore"><a href="mm2h.html">MM2H</a><a href="pvip.html">Premium Visa</a><a href="services.html">All services</a><a href="why-malaysia.html">Why Malaysia</a></nav></div>
 <div class="footer-column"><h3>STF Revenue</h3><nav aria-label="STF Revenue"><a href="about.html">About us</a><a href="events.html">Events</a><a href="faq.html">FAQs</a><a href="contact.html">Contact</a></nav></div>
-<div class="footer-column footer-location"><h3>Visit & contact</h3><address>Menara Exchange 106, Lingkaran TRX<br>55188 Kuala Lumpur, Malaysia</address><a href="tel:+60333412539">+603-3341 2539</a><a href="mailto:mm2h@stfgroup.com.my">mm2h@stfgroup.com.my</a></div>
+<div class="footer-column footer-location"><h3>Visit & contact</h3><address>Lot #UG,3A, Level Upper Ground<br>Menara Exchange 106, Lingkaran TRX<br>55188 Kuala Lumpur, Malaysia</address><a href="tel:+60333412539">+603-3341 2539</a><a href="mailto:mm2h@stfgroup.com.my">mm2h@stfgroup.com.my</a></div>
 </div><div class="footer-bottom"><span>© <span id="year">2026</span> STF Revenue (MM2H) Sdn Bhd</span><a href="#top">Back to top <span aria-hidden="true">↑</span></a></div></footer>'''
 
 def cards(items):
@@ -147,7 +147,7 @@ for key, (title, headline, deck, image, body) in PAGES.items():
 <!-- TRACKING_END -->
 <link rel="preload" href="assets/fonts/cormorant-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=perf-2"><link rel="stylesheet" href="subpages.css?v=perf-1"></head>
+<link rel="stylesheet" href="styles.css?v=perf-2"><link rel="stylesheet" href="subpages.css?v=chrome-4"></head>
 <body data-page="{key}">{tracking_body()}<a class="skip-link" href="#main">Skip to content</a><header class="header" id="top"><a class="brand" href="index.html" aria-label="STF Revenue home"><img class="brand-logo" src="{LOGO}" alt="STF Revenue (MM2H) Sdn Bhd"></a><nav class="nav" id="main-nav" aria-label="Main navigation">{nav}</nav>{language_picker}<a class="contact-button" href="contact.html">Contact Us</a><button class="menu-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="main-nav"><span></span><span></span><span></span></button></header>
 <main id="main"><section class="inner-hero" style="--hero-image:url('{image}')"><div class="inner-hero-copy"><p class="eyebrow">STF REVENUE <span></span></p><h1>{headline}</h1><p>{deck}</p><a class="btn solid" href="{contact_href}">Book a consultation <span>→</span></a></div></section>{body}<section class="inner-cta"><img class="inner-cta-flower" src="assets/hibiscus-photo.webp" alt="" aria-hidden="true" loading="lazy" decoding="async"><div><p class="eyebrow">YOUR MALAYSIA JOURNEY <span></span></p><h2>Let’s move forward, together.</h2><p>Speak with STF Revenue about the path that fits your plans.</p></div><a class="btn light" href="{contact_href}">Contact our team <span>→</span></a></section></main>
 {FOOTER}<script src="site.js?v=nav-2"></script><script src="subpages.js?v=nav-2"></script></body></html>'''
