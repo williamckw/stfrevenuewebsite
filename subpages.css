@@ -476,6 +476,7 @@
 }
 .header{background:#fffdfbec}
 .header .language-picker{margin-left:0}
+@media (min-width:541px) and (max-width:1250px){.header .language-picker{margin-left:auto}}
 .header .language-picker summary{justify-content:center;gap:5px;min-width:58px;min-height:40px;padding:0 9px;border:1px solid #e9ded9;border-radius:999px;background:#fff;font-weight:650}
 .header .language-picker summary .language-globe{width:15px;height:15px}
 .header .language-picker summary .nav-chevron{width:10px;height:10px}
