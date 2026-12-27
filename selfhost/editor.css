@@ -74,6 +74,7 @@
 .staff-user strong{display:block;font-size:18px}
 .staff-user p{margin:7px 0 0;color:#6e5b5f;font-size:13px}
 .staff-status{display:inline-block;margin-top:7px;color:#8f1228;font-size:12px;font-weight:700}
+.staff-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
 .staff-actions form{margin:0}
 .staff-details{grid-column:1/-1;color:#6e5b5f;font-size:13px}
 .staff-details summary{width:max-content;color:#8f1228;font-weight:700;cursor:pointer}

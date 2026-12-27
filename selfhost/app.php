@@ -4,6 +4,7 @@ declare(strict_types=1);
 const STF_PRIVATE = __DIR__;
 const STF_PUBLIC = __DIR__ . '/../public';
 const STF_BASE = 'https://stfrevenue.com.my/';
+require_once __DIR__ . '/mailer.php';
 
 function stf_h(?string $value): string {
     return htmlspecialchars((string)($value ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -35,11 +36,13 @@ function stf_user_schema(): void {
         'created_at' => "TEXT NOT NULL DEFAULT ''",
         'created_by' => "TEXT NOT NULL DEFAULT ''",
         'last_login_at' => "TEXT NOT NULL DEFAULT ''",
+        'email' => "TEXT NOT NULL DEFAULT ''",
     ] as $name => $definition) {
         if (!in_array($name, $columns, true)) { $db->exec('ALTER TABLE users ADD COLUMN ' . $name . ' ' . $definition); }
     }
     if ($legacy) { $db->exec("UPDATE users SET role = 'admin' WHERE username = 'postadmin'"); }
     $db->exec('CREATE TABLE IF NOT EXISTS user_activity (id INTEGER PRIMARY KEY AUTOINCREMENT, actor TEXT NOT NULL, action TEXT NOT NULL, target TEXT NOT NULL, occurred_at TEXT NOT NULL)');
+    $db->exec("CREATE UNIQUE INDEX IF NOT EXISTS users_email_unique ON users(lower(email)) WHERE email <> ''");
     $ready = true;
 }
 
@@ -50,6 +53,32 @@ function stf_user_audit(string $action, string $target): void {
 
 function stf_require_admin(): void {
     if (($_SESSION['role'] ?? '') !== 'admin') { http_response_code(403); exit('Administrator access required.'); }
+}
+
+function stf_admin_login_url(): string {
+    $configured = trim((string)getenv('STF_ADMIN_LOGIN_URL'));
+    if ($configured !== '' && preg_match('#^https://[a-z0-9.-]+(?::\d+)?/post-admin/?$#i', $configured)) {
+        return rtrim($configured, '/') . '/';
+    }
+    $host = (string)($_SERVER['HTTP_HOST'] ?? '');
+    if (preg_match('/^(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/', $host)) { return 'http://' . $host . '/post-admin/'; }
+    throw new RuntimeException('Set STF_ADMIN_LOGIN_URL to the HTTPS Post Admin address.');
+}
+
+function stf_notify_staff(string $username, string $email, string $kind): string {
+    if ($email === '') { return 'No email address is set, so no notification was sent.'; }
+    try {
+        $url = stf_admin_login_url();
+        $subject = $kind === 'approval' ? 'STF Revenue Post Admin access approved' : 'STF Revenue Post Admin password reset';
+        $intro = $kind === 'approval' ? 'Your Post Admin account has been approved.' : 'An administrator reset your Post Admin password.';
+        $body = "Hello $username,\n\n$intro\n\nUsername: $username\nPost Admin: $url\n\nAsk your STF administrator for the temporary password through a private channel. You will be asked to set your own password at first sign-in.\n\nSTF Revenue Post Admin";
+        $delivery = stf_mail_send($email, $subject, $body);
+        stf_user_audit($kind . ' email ' . $delivery, $username);
+        return $delivery === 'sent' ? 'Notification emailed.' : 'Email preview saved locally; SMTP delivery is not configured yet.';
+    } catch (Throwable $error) {
+        stf_user_audit($kind . ' email failed', $username);
+        return 'Notification was not sent: ' . $error->getMessage();
+    }
 }
 
 function stf_key(): string {
@@ -824,7 +853,7 @@ function stf_settings_page(?string $error = null): void {
     stf_require_admin();
     $flash = $_SESSION['flash'] ?? ''; unset($_SESSION['flash']);
     $notice = $error ? '<div class="notice error">' . stf_h($error) . '</div>' : ($flash ? '<div class="notice">' . stf_h($flash) . '</div>' : '');
-    $users = stf_db()->query('SELECT username,role,approved,must_change_password,created_at,created_by,last_login_at FROM users ORDER BY username')->fetchAll();
+    $users = stf_db()->query('SELECT username,email,role,approved,must_change_password,created_at,created_by,last_login_at FROM users ORDER BY username')->fetchAll();
     $rows = '';
     foreach ($users as $user) {
         $username = $user['username'];
@@ -837,22 +866,27 @@ function stf_settings_page(?string $error = null): void {
         } elseif (!$same) {
             $actions .= '<form method="post"><input type="hidden" name="action" value="suspend_user"><input type="hidden" name="target" value="' . stf_h($username) . '">' . stf_csrf() . '<button class="button secondary" type="submit">Suspend access</button></form>';
         }
+        if ($status === 1 && $user['email'] !== '') {
+            $actions .= '<form method="post"><input type="hidden" name="action" value="resend_user_email"><input type="hidden" name="target" value="' . stf_h($username) . '">' . stf_csrf() . '<button class="button secondary" type="submit">Send access email</button></form>';
+        }
         $options = '';
         foreach (['editor' => 'Editor · posts only', 'admin' => 'Administrator · users and posts'] as $role => $label) {
             $options .= '<option value="' . $role . '"' . ($user['role'] === $role ? ' selected' : '') . '>' . $label . '</option>';
         }
         $roleForm = $same ? '' : '<form method="post"><input type="hidden" name="action" value="set_role"><input type="hidden" name="target" value="' . stf_h($username) . '">' . stf_csrf() . '<label class="field">Role<select name="role">' . $options . '</select></label><button class="button secondary" type="submit">Update role</button></form>';
+        $emailForm = '<form method="post"><input type="hidden" name="action" value="set_user_email"><input type="hidden" name="target" value="' . stf_h($username) . '">' . stf_csrf() . '<label class="field">Notification email<input type="email" name="email" value="' . stf_h($user['email']) . '" maxlength="254" autocomplete="off" required></label><button class="button secondary" type="submit">Save email</button></form>';
         $resetForm = $same ? '' : '<form method="post"><input type="hidden" name="action" value="reset_user_password"><input type="hidden" name="target" value="' . stf_h($username) . '">' . stf_csrf() . '<label class="field">New temporary password<input type="password" name="temporary_password" minlength="12" autocomplete="new-password" required></label><button class="button secondary" type="submit">Reset password</button></form>';
-        $rows .= '<article class="staff-user"><div><strong>' . stf_h($username) . '</strong><span class="staff-status">' . stf_h($statusLabel) . '</span><p>' . stf_h(ucfirst($user['role'])) . ' · Last sign-in: ' . stf_h($user['last_login_at'] ?: 'Never') . '</p></div><div class="staff-actions">' . $actions . '</div><details class="staff-details"><summary>Account details and controls</summary><p>Created ' . stf_h($user['created_at'] ?: 'before user management') . ' by ' . stf_h($user['created_by'] ?: 'setup') . '</p>' . $roleForm . $resetForm . '</details></article>';
+        $rows .= '<article class="staff-user"><div><strong>' . stf_h($username) . '</strong><span class="staff-status">' . stf_h($statusLabel) . '</span><p>' . stf_h(ucfirst($user['role'])) . ' · ' . stf_h($user['email'] ?: 'No email set') . ' · Last sign-in: ' . stf_h($user['last_login_at'] ?: 'Never') . '</p></div><div class="staff-actions">' . $actions . '</div><details class="staff-details"><summary>Account details and controls</summary><p>Created ' . stf_h($user['created_at'] ?: 'before user management') . ' by ' . stf_h($user['created_by'] ?: 'setup') . '</p>' . $emailForm . $roleForm . $resetForm . '</details></article>';
     }
     $activity = '';
     foreach (stf_db()->query('SELECT actor,action,target,occurred_at FROM user_activity ORDER BY id DESC LIMIT 20') as $entry) {
         $activity .= '<li>' . stf_h($entry['actor']) . ' · ' . stf_h($entry['action']) . ' · ' . stf_h($entry['target']) . ' · ' . stf_h($entry['occurred_at']) . '</li>';
     }
     stf_layout('User settings', '<p class="pill">Post Admin settings</p><h1>Users &amp; access</h1><p class="lede">Only administrators can add, approve or suspend staff accounts. Editors can manage posts but cannot manage users.</p>' . $notice .
-        '<section class="panel"><h2>Add a staff user</h2><p class="panel-intro">Create a pending account, then approve it when you are ready. Share the temporary password privately; the new user must replace it at first sign-in.</p>' .
+        '<section class="panel"><h2>Add a staff user</h2><p class="panel-intro">Create a pending account with a notification email, then approve it. STF sends an access notice on approval. Share the temporary password privately; the user must replace it at first sign-in.</p>' .
         '<form method="post" class="account-form"><input type="hidden" name="action" value="add_user">' . stf_csrf() .
         '<label class="field">Username<input name="new_username" pattern="[A-Za-z0-9_.-]{3,40}" minlength="3" maxlength="40" autocomplete="off" required><small>3–40 letters, numbers, dots, hyphens or underscores.</small></label>' .
+        '<label class="field">Staff email<input type="email" name="email" maxlength="254" autocomplete="off" required><small>Used only for account notifications. Approval, not email confirmation, controls access.</small></label>' .
         '<label class="field">Temporary password<input id="temporary-password" type="password" name="temporary_password" minlength="12" autocomplete="new-password" required></label>' .
         '<div class="password-tools"><button type="button" class="button secondary" id="generate-password">Generate strong password</button><label><input type="checkbox" id="show-temporary-password"> Show password</label></div>' .
         '<label class="field">Role<select name="role"><option value="editor">Editor · posts only</option><option value="admin">Administrator · users and posts</option></select></label>' .
@@ -866,27 +900,31 @@ function stf_user_action(string $action): string {
     $db = stf_db();
     if ($action === 'add_user') {
         $username = stf_field('new_username', 40);
+        $email = strtolower(stf_field('email', 254));
         $password = stf_field('temporary_password', 1024);
         $role = stf_field('role', 10);
         if (!preg_match('/^[a-zA-Z0-9_.-]{3,40}$/', $username)) { throw new InvalidArgumentException('Choose a valid username.'); }
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) { throw new InvalidArgumentException('Enter a valid staff email.'); }
         if (strlen($password) < 12) { throw new InvalidArgumentException('Temporary password must have at least 12 characters.'); }
         if (!in_array($role, ['editor', 'admin'], true)) { throw new InvalidArgumentException('Choose a valid role.'); }
         $stmt = $db->prepare('SELECT 1 FROM users WHERE username = ?'); $stmt->execute([$username]);
         if ($stmt->fetchColumn()) { throw new InvalidArgumentException('That username is already in use.'); }
-        $db->prepare('INSERT INTO users(username,password_hash,role,approved,must_change_password,session_version,created_at,created_by) VALUES(?,?,?,?,?,?,?,?)')
-            ->execute([$username, password_hash($password, PASSWORD_ARGON2ID), $role, 0, 1, 1, gmdate('c'), $_SESSION['user']]);
+        $stmt = $db->prepare('SELECT 1 FROM users WHERE lower(email) = ?'); $stmt->execute([$email]);
+        if ($stmt->fetchColumn()) { throw new InvalidArgumentException('That email is already assigned to another user.'); }
+        $db->prepare('INSERT INTO users(username,email,password_hash,role,approved,must_change_password,session_version,created_at,created_by) VALUES(?,?,?,?,?,?,?,?,?)')
+            ->execute([$username, $email, password_hash($password, PASSWORD_ARGON2ID), $role, 0, 1, 1, gmdate('c'), $_SESSION['user']]);
         stf_user_audit('Created pending ' . $role, $username);
-        return 'Pending user created. Approve access before the user can sign in.';
+        return 'Pending user created. Approve access to send the notification email and allow sign-in.';
     }
     $target = stf_field('target', 40);
-    $stmt = $db->prepare('SELECT username,role,approved FROM users WHERE username = ?'); $stmt->execute([$target]);
+    $stmt = $db->prepare('SELECT username,email,role,approved FROM users WHERE username = ?'); $stmt->execute([$target]);
     $user = $stmt->fetch();
     if (!$user) { throw new InvalidArgumentException('User not found.'); }
     if ($action === 'approve_user') {
         if ((int)$user['approved'] === 1) { return 'User is already active.'; }
         $db->prepare('UPDATE users SET approved = 1, session_version = session_version + 1 WHERE username = ?')->execute([$target]);
         stf_user_audit('Approved access', $target);
-        return 'User approved and can now sign in.';
+        return 'User approved and can now sign in. ' . stf_notify_staff($target, $user['email'], 'approval');
     }
     if ($action === 'suspend_user') {
         if ($target === $_SESSION['user']) { throw new InvalidArgumentException('You cannot suspend your own account.'); }
@@ -903,6 +941,20 @@ function stf_user_action(string $action): string {
         stf_user_audit('Changed role to ' . $role, $target);
         return 'User role updated.';
     }
+    if ($action === 'set_user_email') {
+        $email = strtolower(stf_field('email', 254));
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) { throw new InvalidArgumentException('Enter a valid staff email.'); }
+        if ($user['email'] === $email) { return 'Email is unchanged.'; }
+        $stmt = $db->prepare('SELECT 1 FROM users WHERE lower(email) = ? AND username <> ?'); $stmt->execute([$email, $target]);
+        if ($stmt->fetchColumn()) { throw new InvalidArgumentException('That email is already assigned to another user.'); }
+        $db->prepare('UPDATE users SET email = ? WHERE username = ?')->execute([$email, $target]);
+        stf_user_audit('Changed notification email', $target);
+        return 'Notification email saved.';
+    }
+    if ($action === 'resend_user_email') {
+        if ((int)$user['approved'] !== 1) { throw new InvalidArgumentException('Approve this account before sending an access email.'); }
+        return stf_notify_staff($target, $user['email'], 'approval');
+    }
     if ($action === 'reset_user_password') {
         if ($target === $_SESSION['user']) { throw new InvalidArgumentException('Use Change password for your own account.'); }
         $password = stf_field('temporary_password', 1024);
@@ -910,7 +962,7 @@ function stf_user_action(string $action): string {
         $db->prepare('UPDATE users SET password_hash = ?, must_change_password = 1, session_version = session_version + 1 WHERE username = ?')
             ->execute([password_hash($password, PASSWORD_ARGON2ID), $target]);
         stf_user_audit('Reset temporary password', $target);
-        return 'Temporary password saved. The user must replace it at next sign-in.';
+        return 'Temporary password saved. The user must replace it at next sign-in. ' . stf_notify_staff($target, $user['email'], 'reset');
     }
     throw new InvalidArgumentException('Unknown user action.');
 }
@@ -1151,7 +1203,7 @@ function run_admin(): void {
             } catch (Throwable $error) { stf_password_page($error->getMessage()); return; }
         }
         if (!empty($_SESSION['must_change_password'])) { header('Location: /post-admin/?action=password', true, 303); exit; }
-        if (in_array($action, ['add_user', 'approve_user', 'suspend_user', 'set_role', 'reset_user_password'], true)) {
+        if (in_array($action, ['add_user', 'approve_user', 'suspend_user', 'set_role', 'set_user_email', 'resend_user_email', 'reset_user_password'], true)) {
             try {
                 $_SESSION['flash'] = stf_user_action($action);
                 header('Location: /post-admin/?action=settings', true, 303); exit;

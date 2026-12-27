@@ -34,6 +34,7 @@ def main():
         (private / "templates" / f"{name}.html").write_text(source)
     (private / "templates" / "sitemap.xml").write_bytes(sitemap)
     shutil.copy2(ROOT / "selfhost" / "app.php", private / "app.php")
+    shutil.copy2(ROOT / "selfhost" / "mailer.php", private / "mailer.php")
     shutil.copy2(ROOT / "selfhost" / "setup.php", private / "setup.php")
     shutil.copytree(ROOT / "content", private / "import")
     (private / "sessions").mkdir()

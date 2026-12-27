@@ -8,6 +8,7 @@ This is an STF Revenue PHP application. Staff log in at `/post-admin/`; no hoste
 - HTTPS for the entire site. The admin rejects ordinary HTTP requests; localhost is allowed only for local testing.
 - A document root you can set to the bundle's `public/` directory. The sibling `private/` directory must **never** be web accessible.
 - Write permission for PHP to `private/`, `private/sessions/`, `private/uploads/`, `public/news/`, `public/events/`, `public/assets/uploads/`, and the public archive/sitemap files.
+- An STF controlled SMTP account for staff notifications. Until its settings are available, localhost writes private email previews instead of sending messages.
 
 GitHub Pages cannot run PHP or an authenticated database application. It remains a static preview of the source repository until the public site is deployed to PHP hosting. Posts made through this admin appear directly on the PHP-hosted website, not on the GitHub Pages preview. [GitHub Pages hosting limitation](https://docs.github.com/en/pages/getting-started-with-github-pages/creating-a-github-pages-site).
 
@@ -51,6 +52,7 @@ Text blocks accept paragraphs, `##` headings, `-` list items, `**bold**`, `*ital
 - **Administrator:** posts, User settings, approvals, suspension, role changes and temporary password resets.
 - **Editor:** posts and their own password. Editors cannot open User settings.
 - Administrators create staff accounts as **pending** with a temporary password, then explicitly approve them. There is no public registration. Pending and suspended users cannot sign in. New users must set their own password at first sign-in.
+- Add each staff member's email in **User settings**. Approval immediately permits sign-in and triggers a one-time access notification. The email contains the Post Admin link and username, never the temporary password. Share that password through a private channel. No email verification link or login code is required. An administrator can update the notification address or resend the access email from the user's settings. A password reset also sends a notice.
 - User settings records who created each account, the latest sign-in and recent account changes. Existing staff accounts are migrated as active editors; the original `postadmin` account becomes an administrator. Active sessions are invalidated when an account is suspended, its role changes or its password is reset.
 - To recover an administrator password on the server, run `php private/setup.php postadmin` and set a new password. Protect server access and the private database backup.
 
@@ -60,3 +62,20 @@ Text blocks accept paragraphs, `##` headings, `-` list items, `**bold**`, `*ital
 - HTTPS encrypts browser traffic in production. Published pages and photos remain public by design so visitors and search engines can read them.
 
 Back up the private database and key securely. Restrict server access to staff and keep PHP and the host updated. There is no email password recovery or public sign-up; an administrator or server operator must reset access when needed.
+
+## STF SMTP notifications
+
+Set these server environment variables outside the web root before sending real mail:
+
+| Variable | Value |
+| --- | --- |
+| `STF_MAIL_MODE` | `smtp` (the local default is `preview`) |
+| `STF_SMTP_HOST` | STF's SMTP host name |
+| `STF_SMTP_PORT` | SMTP port, normally `587` for STARTTLS or `465` for implicit TLS |
+| `STF_SMTP_SECURITY` | `starttls` or `tls` |
+| `STF_SMTP_USER` | SMTP account username |
+| `STF_SMTP_PASSWORD` | SMTP account password |
+| `STF_SMTP_FROM` | STF sender email address |
+| `STF_ADMIN_LOGIN_URL` | Full HTTPS URL ending in `/post-admin/` |
+
+The sender uses authenticated, certificate-checked TLS. Keep SMTP credentials in the server environment, not Git or Post Admin fields. On localhost, `preview` stores messages as owner-only files in `private/mail-preview/`; it does not send them. A live HTTP request will not silently write a preview. If delivery fails, approval still grants access and User settings reports the failure; use **Send access email** to retry after fixing SMTP. Existing staff accounts can have their notification addresses added in User settings.

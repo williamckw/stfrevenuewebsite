@@ -18,7 +18,7 @@ chmod(STF_PRIVATE . '/sessions', 0700);
 @mkdir(STF_PRIVATE . '/uploads', 0700, true);
 chmod(STF_PRIVATE . '/uploads', 0700);
 $db = stf_db();
-$db->exec("CREATE TABLE IF NOT EXISTS users (username TEXT PRIMARY KEY, password_hash TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'editor', approved INTEGER NOT NULL DEFAULT 1, must_change_password INTEGER NOT NULL DEFAULT 0, session_version INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL DEFAULT '', created_by TEXT NOT NULL DEFAULT '', last_login_at TEXT NOT NULL DEFAULT '')");
+$db->exec("CREATE TABLE IF NOT EXISTS users (username TEXT PRIMARY KEY, email TEXT NOT NULL DEFAULT '', password_hash TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'editor', approved INTEGER NOT NULL DEFAULT 1, must_change_password INTEGER NOT NULL DEFAULT 0, session_version INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL DEFAULT '', created_by TEXT NOT NULL DEFAULT '', last_login_at TEXT NOT NULL DEFAULT '')");
 stf_user_schema();
 $db->exec('CREATE TABLE IF NOT EXISTS entries (kind TEXT NOT NULL, slug TEXT NOT NULL, draft INTEGER NOT NULL, payload TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY(kind,slug))');
 $db->exec('CREATE TABLE IF NOT EXISTS login_attempts (ip TEXT NOT NULL, attempted_at INTEGER NOT NULL)');
