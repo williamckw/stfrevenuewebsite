@@ -540,6 +540,7 @@ function stf_upload(array $file, string $preset = 'content'): ?string {
     $path = $dir . '/' . $name . '.enc';
     if (file_put_contents($path, stf_encrypt_bytes($bytes), LOCK_EX) === false) { throw new RuntimeException('Could not store uploaded image.'); }
     chmod($path, 0600);
+    $GLOBALS['stf_request_uploads'][] = $name;
     return 'assets/uploads/' . $name;
 }
 
@@ -739,88 +740,101 @@ function stf_save_blocks(): array {
 }
 
 function stf_save_form(bool $persist = true): array {
-    $kind = stf_field('kind', 10);
-    if (!in_array($kind, ['news', 'events'], true)) { throw new InvalidArgumentException('Invalid content type.'); }
-    $original = stf_field('slug', 100);
-    if ($original !== '' && !preg_match('/^[a-z0-9-]+$/', $original)) { throw new InvalidArgumentException('Invalid entry ID.'); }
-    $existing = $original ? stf_entry($kind, $original) : null;
-    if ($original && !$existing) { throw new InvalidArgumentException('Entry not found.'); }
-    $duplicate = stf_field('duplicate', 100);
-    if ($duplicate !== '' && !preg_match('/^[a-z0-9-]+$/', $duplicate)) { throw new InvalidArgumentException('Invalid source entry.'); }
-    $source = !$original && $duplicate ? stf_entry($kind, $duplicate) : null;
-    if ($duplicate && !$source) { throw new InvalidArgumentException('Source entry not found.'); }
-    $data = $existing ?? $source ?? [];
-    foreach (['title' => 160, 'summary' => 350, 'published_at' => 10, 'category' => 70, 'cover_alt' => 180,
-              'body' => 100000, 'source_url' => 1000, 'start_date' => 10, 'end_date' => 10, 'time' => 100,
-              'venue' => 200, 'city' => 150, 'registration_url' => 1000] as $field => $max) {
-        $data[$field] = stf_field($field, $max);
+    $uploadOffset = count($GLOBALS['stf_request_uploads'] ?? []);
+    $stored = false;
+    try {
+        $kind = stf_field('kind', 10);
+        if (!in_array($kind, ['news', 'events'], true)) { throw new InvalidArgumentException('Invalid content type.'); }
+        $original = stf_field('slug', 100);
+        if ($original !== '' && !preg_match('/^[a-z0-9-]+$/', $original)) { throw new InvalidArgumentException('Invalid entry ID.'); }
+        $existing = $original ? stf_entry($kind, $original) : null;
+        if ($original && !$existing) { throw new InvalidArgumentException('Entry not found.'); }
+        $duplicate = stf_field('duplicate', 100);
+        if ($duplicate !== '' && !preg_match('/^[a-z0-9-]+$/', $duplicate)) { throw new InvalidArgumentException('Invalid source entry.'); }
+        $source = !$original && $duplicate ? stf_entry($kind, $duplicate) : null;
+        if ($duplicate && !$source) { throw new InvalidArgumentException('Source entry not found.'); }
+        $data = $existing ?? $source ?? [];
+        foreach (['title' => 160, 'summary' => 350, 'published_at' => 10, 'category' => 70, 'cover_alt' => 180,
+                  'body' => 100000, 'source_url' => 1000, 'start_date' => 10, 'end_date' => 10, 'time' => 100,
+                  'venue' => 200, 'city' => 150, 'registration_url' => 1000] as $field => $max) {
+            $data[$field] = stf_field($field, $max);
+        }
+        foreach (['title', 'summary', 'published_at'] as $required) {
+            if ($data[$required] === '') { throw new InvalidArgumentException("Please complete $required."); }
+        }
+        if ($kind === 'news') {
+            $data['categories'] = stf_post_categories();
+            $data['category'] = $data['categories'][0];
+        }
+        if (!stf_date($data['published_at'])) { throw new InvalidArgumentException('Choose a valid publication date.'); }
+        if ($kind === 'events' && (($data['start_date'] && !stf_date($data['start_date'])) || ($data['end_date'] && !stf_date($data['end_date'])))) {
+            throw new InvalidArgumentException('Choose valid event dates.');
+        }
+        if ($kind === 'events' && $data['end_date'] && !$data['start_date']) {
+            throw new InvalidArgumentException('Add a start date before an end date.');
+        }
+        if ($kind === 'events' && $data['end_date'] && $data['end_date'] < $data['start_date']) {
+            throw new InvalidArgumentException('End date must follow start date.');
+        }
+        foreach (['source_url', 'registration_url'] as $field) {
+            if ($data[$field] !== '' && !stf_url($data[$field])) { throw new InvalidArgumentException("$field must be a full http or https URL."); }
+        }
+        $removePublicCover = !empty($_POST['remove_public_cover']);
+        if ($removePublicCover) { unset($data['cover'], $data['cover_card']); }
+        $cover = stf_upload($_FILES['cover_file'] ?? []);
+        if ($cover) { $data['cover'] = $cover; }
+        if (!empty($_POST['remove_admin_feature'])) { unset($data['admin_feature']); }
+        $adminFeature = stf_upload($_FILES['admin_feature_file'] ?? [], 'card');
+        if ($adminFeature) { $data['admin_feature'] = $adminFeature; }
+        $cropFile = $_FILES['cover_crop_file'] ?? [];
+        if ($cover || (!$removePublicCover && ($cropFile['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE)) {
+            $card = stf_upload(($cropFile['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE ? $cropFile : ($_FILES['cover_file'] ?? []), 'card');
+            if ($card) { $data['cover_card'] = $card; }
+        }
+        if (!empty($data['cover']) && $data['cover_alt'] === '') { throw new InvalidArgumentException('Add a description for the cover photo.'); }
+        $layout = stf_field('cover_layout', 10);
+        if (!in_array($layout, ['auto', 'wide', 'square', 'poster'], true)) { throw new InvalidArgumentException('Choose a valid cover presentation.'); }
+        if ($layout === 'auto') {
+            $info = $cover && is_uploaded_file($_FILES['cover_file']['tmp_name'] ?? '') ? getimagesize($_FILES['cover_file']['tmp_name']) : false;
+            $ratio = $info ? $info[0] / $info[1] : 0;
+            $layout = $info ? ($ratio < .9 ? 'poster' : ($ratio < 1.18 ? 'square' : 'wide')) : ($existing['cover_layout'] ?? 'wide');
+        }
+        $data['cover_layout'] = $layout;
+        $data['show_cover'] = !empty($_POST['show_cover']);
+        if ($kind === 'events') { $data['show_event_info'] = !empty($_POST['show_event_info']); }
+        $data['blocks'] = stf_save_blocks();
+        if (!$data['blocks']) { throw new InvalidArgumentException('Add at least one content block.'); }
+        $data['body'] = implode("\n\n", array_map(fn($block) => $block['text'], array_filter($data['blocks'], fn($block) => $block['type'] === 'text')));
+        $data['gallery'] = [];
+        $data['draft'] = stf_field('status', 20) !== 'published';
+        $slug = $original ?: stf_slug($data['title']);
+        if (!$original && stf_entry($kind, $slug)) { $slug .= '-' . bin2hex(random_bytes(3)); }
+        if ($persist) {
+            $actor = (string)($_SESSION['user'] ?? 'system');
+            $now = gmdate('c');
+            $data['created_by'] = $existing['created_by'] ?? ($existing ? 'Imported' : $actor);
+            $data['created_at'] = $existing['created_at'] ?? ($existing ? '' : $now);
+            $data['updated_by'] = $actor;
+            $data['updated_at'] = $now;
+            $data['published_by'] = $existing['published_by'] ?? ($existing && empty($existing['draft']) ? 'Imported' : '');
+            if (!$data['draft'] && !$data['published_by']) { $data['published_by'] = $actor; }
+            $history = $existing['history'] ?? [];
+            $history[] = ['at' => $now, 'by' => $actor, 'action' => !$existing ? 'Created' : ($data['draft'] ? 'Saved draft' : 'Updated')];
+            $data['history'] = array_slice($history, -30);
+            stf_save($kind, $slug, $data);
+            $stored = true;
+            stf_publish();
+        }
+        return [$kind, $slug, $data];
+    } catch (Throwable $error) {
+        if (!$stored) {
+            foreach (array_slice($GLOBALS['stf_request_uploads'] ?? [], $uploadOffset) as $name) {
+                @unlink(STF_PRIVATE . '/uploads/' . $name . '.enc');
+            }
+            $GLOBALS['stf_request_uploads'] = array_slice($GLOBALS['stf_request_uploads'] ?? [], 0, $uploadOffset);
+        }
+        throw $error;
     }
-    foreach (['title', 'summary', 'published_at'] as $required) {
-        if ($data[$required] === '') { throw new InvalidArgumentException("Please complete $required."); }
-    }
-    if ($kind === 'news') {
-        $data['categories'] = stf_post_categories();
-        $data['category'] = $data['categories'][0];
-    }
-    if (!stf_date($data['published_at'])) { throw new InvalidArgumentException('Choose a valid publication date.'); }
-    if ($kind === 'events' && (($data['start_date'] && !stf_date($data['start_date'])) || ($data['end_date'] && !stf_date($data['end_date'])))) {
-        throw new InvalidArgumentException('Choose valid event dates.');
-    }
-    if ($kind === 'events' && $data['end_date'] && !$data['start_date']) {
-        throw new InvalidArgumentException('Add a start date before an end date.');
-    }
-    if ($kind === 'events' && $data['end_date'] && $data['end_date'] < $data['start_date']) {
-        throw new InvalidArgumentException('End date must follow start date.');
-    }
-    foreach (['source_url', 'registration_url'] as $field) {
-        if ($data[$field] !== '' && !stf_url($data[$field])) { throw new InvalidArgumentException("$field must be a full http or https URL."); }
-    }
-    $removePublicCover = !empty($_POST['remove_public_cover']);
-    if ($removePublicCover) { unset($data['cover'], $data['cover_card']); }
-    $cover = stf_upload($_FILES['cover_file'] ?? []);
-    if ($cover) { $data['cover'] = $cover; }
-    if (!empty($_POST['remove_admin_feature'])) { unset($data['admin_feature']); }
-    $adminFeature = stf_upload($_FILES['admin_feature_file'] ?? [], 'card');
-    if ($adminFeature) { $data['admin_feature'] = $adminFeature; }
-    $cropFile = $_FILES['cover_crop_file'] ?? [];
-    if ($cover || (!$removePublicCover && ($cropFile['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE)) {
-        $card = stf_upload(($cropFile['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE ? $cropFile : ($_FILES['cover_file'] ?? []), 'card');
-        if ($card) { $data['cover_card'] = $card; }
-    }
-    if (!empty($data['cover']) && $data['cover_alt'] === '') { throw new InvalidArgumentException('Add a description for the cover photo.'); }
-    $layout = stf_field('cover_layout', 10);
-    if (!in_array($layout, ['auto', 'wide', 'square', 'poster'], true)) { throw new InvalidArgumentException('Choose a valid cover presentation.'); }
-    if ($layout === 'auto') {
-        $info = $cover && is_uploaded_file($_FILES['cover_file']['tmp_name'] ?? '') ? getimagesize($_FILES['cover_file']['tmp_name']) : false;
-        $ratio = $info ? $info[0] / $info[1] : 0;
-        $layout = $info ? ($ratio < .9 ? 'poster' : ($ratio < 1.18 ? 'square' : 'wide')) : ($existing['cover_layout'] ?? 'wide');
-    }
-    $data['cover_layout'] = $layout;
-    $data['show_cover'] = !empty($_POST['show_cover']);
-    if ($kind === 'events') { $data['show_event_info'] = !empty($_POST['show_event_info']); }
-    $data['blocks'] = stf_save_blocks();
-    if (!$data['blocks']) { throw new InvalidArgumentException('Add at least one content block.'); }
-    $data['body'] = implode("\n\n", array_map(fn($block) => $block['text'], array_filter($data['blocks'], fn($block) => $block['type'] === 'text')));
-    $data['gallery'] = [];
-    $data['draft'] = stf_field('status', 20) !== 'published';
-    $slug = $original ?: stf_slug($data['title']);
-    if (!$original && stf_entry($kind, $slug)) { $slug .= '-' . bin2hex(random_bytes(3)); }
-    if ($persist) {
-        $actor = (string)($_SESSION['user'] ?? 'system');
-        $now = gmdate('c');
-        $data['created_by'] = $existing['created_by'] ?? ($existing ? 'Imported' : $actor);
-        $data['created_at'] = $existing['created_at'] ?? ($existing ? '' : $now);
-        $data['updated_by'] = $actor;
-        $data['updated_at'] = $now;
-        $data['published_by'] = $existing['published_by'] ?? ($existing && empty($existing['draft']) ? 'Imported' : '');
-        if (!$data['draft'] && !$data['published_by']) { $data['published_by'] = $actor; }
-        $history = $existing['history'] ?? [];
-        $history[] = ['at' => $now, 'by' => $actor, 'action' => !$existing ? 'Created' : ($data['draft'] ? 'Saved draft' : 'Updated')];
-        $data['history'] = array_slice($history, -30);
-        stf_save($kind, $slug, $data);
-        stf_publish();
-    }
-    return [$kind, $slug, $data];
 }
 
 function stf_layout(string $title, string $body, bool $signedIn = true): void {
@@ -1267,16 +1281,13 @@ function run_admin(): void {
         }
         if ($action === 'preview_form') {
             stf_cleanup_preview_uploads();
-            $before = glob(STF_PRIVATE . '/uploads/editor-*.webp.enc') ?: [];
+            $uploadOffset = count($GLOBALS['stf_request_uploads'] ?? []);
             try {
                 [$kind, $slug, $item] = stf_save_form(false);
             } catch (Throwable $error) {
-                $after = glob(STF_PRIVATE . '/uploads/editor-*.webp.enc') ?: [];
-                foreach (array_diff($after, $before) as $path) { @unlink($path); }
                 stf_edit_page((string)($_POST['kind'] ?? 'news'), (string)($_POST['slug'] ?? ''), $error->getMessage()); return;
             }
-            $after = glob(STF_PRIVATE . '/uploads/editor-*.webp.enc') ?: [];
-            $_SESSION['preview_uploads'] = array_map('basename', array_map(fn($x) => substr($x, 0, -4), array_values(array_diff($after, $before))));
+            $_SESSION['preview_uploads'] = array_slice($GLOBALS['stf_request_uploads'] ?? [], $uploadOffset);
             stf_preview_response($item, $kind, $slug, true); return;
         }
         http_response_code(400); exit('Unknown action.');
