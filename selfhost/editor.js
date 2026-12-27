@@ -1,5 +1,18 @@
 const blockList = document.querySelector('#editor-blocks');
 
+const temporaryPassword = document.querySelector('#temporary-password');
+document.querySelector('#generate-password')?.addEventListener('click', () => {
+  if (!temporaryPassword) return;
+  temporaryPassword.value = Array.from(crypto.getRandomValues(new Uint8Array(18)), byte => byte.toString(16).padStart(2, '0')).join('');
+  temporaryPassword.type = 'text';
+  const show = document.querySelector('#show-temporary-password');
+  if (show) show.checked = true;
+  temporaryPassword.focus();
+});
+document.querySelector('#show-temporary-password')?.addEventListener('change', event => {
+  if (temporaryPassword) temporaryPassword.type = event.target.checked ? 'text' : 'password';
+});
+
 if (blockList) {
   let nextBlock = 0;
   const expandButton = document.querySelector('#editor-expand');

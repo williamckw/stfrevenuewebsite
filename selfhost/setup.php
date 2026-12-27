@@ -18,7 +18,8 @@ chmod(STF_PRIVATE . '/sessions', 0700);
 @mkdir(STF_PRIVATE . '/uploads', 0700, true);
 chmod(STF_PRIVATE . '/uploads', 0700);
 $db = stf_db();
-$db->exec('CREATE TABLE IF NOT EXISTS users (username TEXT PRIMARY KEY, password_hash TEXT NOT NULL)');
+$db->exec("CREATE TABLE IF NOT EXISTS users (username TEXT PRIMARY KEY, password_hash TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'editor', approved INTEGER NOT NULL DEFAULT 1, must_change_password INTEGER NOT NULL DEFAULT 0, session_version INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL DEFAULT '', created_by TEXT NOT NULL DEFAULT '', last_login_at TEXT NOT NULL DEFAULT '')");
+stf_user_schema();
 $db->exec('CREATE TABLE IF NOT EXISTS entries (kind TEXT NOT NULL, slug TEXT NOT NULL, draft INTEGER NOT NULL, payload TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY(kind,slug))');
 $db->exec('CREATE TABLE IF NOT EXISTS login_attempts (ip TEXT NOT NULL, attempted_at INTEGER NOT NULL)');
 chmod(STF_PRIVATE . '/content.sqlite', 0600);
@@ -32,8 +33,19 @@ if (strlen($password) < 12) { fwrite(STDERR, "Password too short.\n"); exit(1); 
 $algorithm = defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_DEFAULT;
 $hash = password_hash($password, $algorithm);
 sodium_memzero($password);
-$stmt = $db->prepare('INSERT INTO users(username,password_hash) VALUES(?,?) ON CONFLICT(username) DO UPDATE SET password_hash=excluded.password_hash');
-$stmt->execute([$username, $hash]);
+$existing = $db->prepare('SELECT 1 FROM users WHERE username = ?');
+$existing->execute([$username]);
+if ($existing->fetchColumn()) {
+    if ($username === 'postadmin') {
+        $db->prepare("UPDATE users SET password_hash = ?, role = 'admin', approved = 1, must_change_password = 0, session_version = session_version + 1 WHERE username = ?")->execute([$hash, $username]);
+    } else {
+        $db->prepare('UPDATE users SET password_hash = ?, must_change_password = 0, session_version = session_version + 1 WHERE username = ?')->execute([$hash, $username]);
+    }
+} else {
+    $role = $username === 'postadmin' ? 'admin' : 'editor';
+    $db->prepare('INSERT INTO users(username,password_hash,role,approved,created_at,created_by) VALUES(?,?,?,?,?,?)')
+        ->execute([$username, $hash, $role, 1, gmdate('c'), 'setup']);
+}
 
 $count = (int)$db->query('SELECT COUNT(*) FROM entries')->fetchColumn();
 if ($count === 0) {

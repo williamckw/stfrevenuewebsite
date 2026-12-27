@@ -15,7 +15,7 @@ GitHub Pages cannot run PHP or an authenticated database application. It remains
 
 1. From the repository, run `python3 prepare_selfhost.py`. It creates `selfhost_bundle/public/` and `selfhost_bundle/private/` with the website, admin, templates and the 18 imported News and Events entries. Set `STF_BUNDLE_OUTPUT` to another directory when an initialized local bundle already exists.
 2. Upload the bundle so **only** `public/` is the web document root. On cPanel, its contents can go in `public_html/`, with `private/` next to `public_html/`. Do not upload the entire repository into the web root.
-3. On the server, run `php private/setup.php` in a terminal. This creates the `postadmin` login and prompts for a strong password. Pass another username as an argument to add a staff login. It creates the encrypted database, imports the 18 entries and publishes them.
+3. On the server, run `php private/setup.php` in a terminal. This creates the initial `postadmin` administrator and prompts for a strong password. It creates the encrypted database, imports the 18 entries and publishes them. Create later staff accounts in **User settings**.
 4. Open `https://YOUR-DOMAIN/post-admin/` and sign in. Use **New story** or **New event**. Save as a draft, open **Preview page**, then change status to Published when ready. The old `/admin/` address redirects to Post Admin.
 5. Point the domain to the PHP host only after the public site and admin work over HTTPS. Preserve or redirect the old WordPress URLs as described in `LAUNCH_NOTES.md`.
 
@@ -26,13 +26,15 @@ Do not run `prepare_selfhost.py` over an initialized bundle: it refuses to overw
 ### Quick posting flow
 
 1. Sign in at `/post-admin/`, then choose **New story** or **New event**. News and Events have separate management lists.
-2. Add a title, short summary and date. Choose a cover photo if available, and write the article in the first text block. A cover image is optional.
+2. Add a title, short summary and date. The **Featured image** is a private Post Admin thumbnail. A separate **Public story cover** is optional and appears on the website. Write the article in the first text block.
 3. Use **Preview page** to check the layout without saving or publishing. Use **Save draft** to keep it private, or **Publish post** to make it visible on the PHP-hosted website.
 4. Open **More actions & activity** beside an existing post to duplicate it or review its author history. Use **Add photos, gallery, details or buttons** only when the article needs extra sections.
 
 Each entry has a headline, short summary and publication date. The page editor uses ordered blocks: text, a single image, a gallery, a text details list, or a custom button. Add, remove and move blocks to build the page. A single image can be small, medium or full article width and aligned left, centre or right; a gallery can use two or three columns and contain up to 20 images. Images are optional, and published images open in an in-page lightbox. Each button has editable text, appearance, icon and full link. A WhatsApp button accepts a prefilled message; when left empty, the post title is used. An optional expiry time in Malaysia time disables the button after that moment. The cover image can also be hidden on the detail page. News can have up to eight categories: type a category and press Enter to add the next one. Events can add dates, time, venue, location and registration link. The standard event detail strip can be hidden when the author wants to place those details in a text Details block instead. A draft is absent from the public pages and sitemap; its preview requires a staff session.
 
 The archive cover has a fixed **1200 × 750 pixel (16:10)** format. Upload a JPEG, PNG or WebP up to 8 MB, then drag to pan and use the zoom slider to frame it. The server validates the file and makes a 1200 × 750 WebP cover, trying progressively smaller quality settings toward a 230 KB target. The uncropped article image is separately resized to at most 1600 pixels on its longest side and converted to WebP toward a 480 KB target. These are targets, not absolute limits: very detailed images can remain larger at the minimum quality setting. Use a source image at least 1200 × 750 pixels for the sharpest cover.
+
+The separate private featured image is also converted to a 1200 × 750 WebP thumbnail, encrypted in `private/uploads/`, and served only through an authenticated Post Admin URL. It is not copied into public files, article markup, public cards, metadata or the sitemap. For older imported entries without a private featured image, the admin list uses the existing public cover as a thumbnail. Public posts with no public cover display a text card and omit the article cover.
 
 The floating **Preview** button opens the current form in a new tab without saving or publishing it. Saving records the signed-in username and a recent activity history in the private dashboard; these details do not appear on the public post. The dashboard also marks older imported posts as Imported.
 
@@ -44,9 +46,17 @@ Text blocks accept paragraphs, `##` headings, `-` list items, `**bold**`, `*ital
 
 ## Security model
 
+### Staff users
+
+- **Administrator:** posts, User settings, approvals, suspension, role changes and temporary password resets.
+- **Editor:** posts and their own password. Editors cannot open User settings.
+- Administrators create staff accounts as **pending** with a temporary password, then explicitly approve them. There is no public registration. Pending and suspended users cannot sign in. New users must set their own password at first sign-in.
+- User settings records who created each account, the latest sign-in and recent account changes. Existing staff accounts are migrated as active editors; the original `postadmin` account becomes an administrator. Active sessions are invalidated when an account is suspended, its role changes or its password is reset.
+- To recover an administrator password on the server, run `php private/setup.php postadmin` and set a new password. Protect server access and the private database backup.
+
 - Passwords are one-way hashed with Argon2id where available, otherwise PHP's current default password hash. They are never stored in readable form.
 - Editorial records, including drafts, are encrypted in SQLite with libsodium Secretbox. Uploaded images are also encrypted outside the web root until an entry is published. The key, database and draft images are excluded from Git.
 - Staff sessions use server-side storage, regenerated IDs after login, `HttpOnly` and `SameSite=Strict` cookies, idle/absolute timeouts, CSRF tokens, and login attempt limits.
 - HTTPS encrypts browser traffic in production. Published pages and photos remain public by design so visitors and search engines can read them.
 
-Back up the private database and key securely. Restrict server access to staff and keep PHP and the host updated. The current code supports one or more locally created admin users, but it does not include email password recovery or a team permission hierarchy.
+Back up the private database and key securely. Restrict server access to staff and keep PHP and the host updated. There is no email password recovery or public sign-up; an administrator or server operator must reset access when needed.

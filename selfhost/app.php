@@ -20,6 +20,38 @@ function stf_db(): PDO {
     return $db;
 }
 
+function stf_user_schema(): void {
+    static $ready = false;
+    if ($ready) { return; }
+    $db = stf_db();
+    $columns = array_column($db->query('PRAGMA table_info(users)')->fetchAll(), 'name');
+    if (!$columns) { throw new RuntimeException('Post Admin users are not initialized. Run setup.php.'); }
+    $legacy = !in_array('role', $columns, true);
+    foreach ([
+        'role' => "TEXT NOT NULL DEFAULT 'editor'",
+        'approved' => 'INTEGER NOT NULL DEFAULT 1',
+        'must_change_password' => 'INTEGER NOT NULL DEFAULT 0',
+        'session_version' => 'INTEGER NOT NULL DEFAULT 1',
+        'created_at' => "TEXT NOT NULL DEFAULT ''",
+        'created_by' => "TEXT NOT NULL DEFAULT ''",
+        'last_login_at' => "TEXT NOT NULL DEFAULT ''",
+    ] as $name => $definition) {
+        if (!in_array($name, $columns, true)) { $db->exec('ALTER TABLE users ADD COLUMN ' . $name . ' ' . $definition); }
+    }
+    if ($legacy) { $db->exec("UPDATE users SET role = 'admin' WHERE username = 'postadmin'"); }
+    $db->exec('CREATE TABLE IF NOT EXISTS user_activity (id INTEGER PRIMARY KEY AUTOINCREMENT, actor TEXT NOT NULL, action TEXT NOT NULL, target TEXT NOT NULL, occurred_at TEXT NOT NULL)');
+    $ready = true;
+}
+
+function stf_user_audit(string $action, string $target): void {
+    stf_db()->prepare('INSERT INTO user_activity(actor,action,target,occurred_at) VALUES(?,?,?,?)')
+        ->execute([(string)($_SESSION['user'] ?? 'setup'), $action, $target, gmdate('c')]);
+}
+
+function stf_require_admin(): void {
+    if (($_SESSION['role'] ?? '') !== 'admin') { http_response_code(403); exit('Administrator access required.'); }
+}
+
 function stf_key(): string {
     $key = file_get_contents(STF_PRIVATE . '/key.bin');
     if ($key === false || strlen($key) !== SODIUM_CRYPTO_SECRETBOX_KEYBYTES) {
@@ -258,7 +290,9 @@ function stf_card(array $item, int $depth = 0): string {
     $kind = $item['kind']; $url = str_repeat('../', $depth) . $kind . '/' . $item['slug'] . '.html';
     $label = $kind === 'events' ? 'EVENT' : stf_category_label($item);
     $action = $kind === 'events' ? 'View event' : 'Read story';
-    return '<a class="archive-card cms-card" data-content-type="' . $kind . '" data-date="' . stf_h($item['published_at']) . '" href="' . stf_h($url) . '"><img src="' . stf_h(stf_image($item['cover_card'] ?? $item['cover'] ?? '', $depth)) . '" alt="' . stf_h($item['cover_alt'] ?? '') . '" loading="lazy"><div><span>' . stf_h($label) . '</span><h3>' . stf_h($item['title']) . '</h3><p>' . stf_h($item['summary']) . '</p><small>' . stf_h(stf_date($item['published_at'])) . '</small><b>' . $action . ' ↗</b></div></a>';
+    $cover = $item['cover_card'] ?? $item['cover'] ?? '';
+    $image = $cover ? '<img src="' . stf_h(stf_image($cover, $depth)) . '" alt="' . stf_h($item['cover_alt'] ?? '') . '" loading="lazy">' : '';
+    return '<a class="archive-card cms-card' . ($cover ? '' : ' cms-card--no-image') . '" data-content-type="' . $kind . '" data-date="' . stf_h($item['published_at']) . '" href="' . stf_h($url) . '">' . $image . '<div><span>' . stf_h($label) . '</span><h3>' . stf_h($item['title']) . '</h3><p>' . stf_h($item['summary']) . '</p><small>' . stf_h(stf_date($item['published_at'])) . '</small><b>' . $action . ' ↗</b></div></a>';
 }
 
 function stf_write(string $path, string $contents): void {
@@ -273,14 +307,15 @@ function stf_metadata(array $item): string {
     $kind = $item['kind'];
     $title = $item['title'] . ' | STF Revenue';
     $url = STF_BASE . $kind . '/' . $item['slug'] . '.html';
-    $image = STF_BASE . stf_image($item['cover'] ?? '');
+    $image = !empty($item['cover']) ? STF_BASE . stf_image($item['cover']) : '';
     $isEvent = $kind === 'events' && !empty($item['start_date']);
     $organization = ['@type' => 'Organization', 'name' => 'STF Revenue (MM2H) Sdn Bhd', 'url' => STF_BASE];
     $schema = [
         '@context' => 'https://schema.org', '@type' => $isEvent ? 'Event' : 'Article',
         $isEvent ? 'name' : 'headline' => $item['title'],
-        'description' => $item['summary'], 'url' => $url, 'image' => $image, 'mainEntityOfPage' => $url,
+        'description' => $item['summary'], 'url' => $url, 'mainEntityOfPage' => $url,
     ];
+    if ($image !== '') { $schema['image'] = $image; }
     if ($isEvent) {
         $schema['startDate'] = $item['start_date'];
         $schema['organizer'] = $organization;
@@ -299,13 +334,14 @@ function stf_metadata(array $item): string {
         ['@type' => 'ListItem', 'position' => 2, 'name' => 'News & Events', 'item' => STF_BASE . 'updates.html'],
         ['@type' => 'ListItem', 'position' => 3, 'name' => $item['title'], 'item' => $url],
     ]];
+    $socialImage = $image !== '' ? '<meta property="og:image" content="' . stf_h($image) . '"><meta property="og:image:alt" content="' . stf_h($item['cover_alt'] ?? $item['title']) . '"><meta name="twitter:image" content="' . stf_h($image) . '">' : '';
     return '<title>' . stf_h($title) . '</title><meta name="description" content="' . stf_h($item['summary']) . '">' .
         '<meta name="robots" content="index,follow,max-image-preview:large"><link rel="canonical" href="' . stf_h($url) . '">' .
         '<link rel="icon" type="image/webp" href="assets/favicon-32.webp" sizes="32x32">' .
         '<meta property="og:type" content="article"><meta property="og:site_name" content="STF Revenue">' .
         '<meta property="og:title" content="' . stf_h($title) . '"><meta property="og:description" content="' . stf_h($item['summary']) . '">' .
-        '<meta property="og:url" content="' . stf_h($url) . '"><meta property="og:image" content="' . stf_h($image) . '"><meta property="og:image:alt" content="' . stf_h($item['cover_alt'] ?? $item['title']) . '">' .
-        '<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="' . stf_h($title) . '"><meta name="twitter:description" content="' . stf_h($item['summary']) . '"><meta name="twitter:image" content="' . stf_h($image) . '"><script type="application/ld+json">' .
+        '<meta property="og:url" content="' . stf_h($url) . '">' . $socialImage .
+        '<meta name="twitter:card" content="' . ($image !== '' ? 'summary_large_image' : 'summary') . '"><meta name="twitter:title" content="' . stf_h($title) . '"><meta name="twitter:description" content="' . stf_h($item['summary']) . '"><script type="application/ld+json">' .
         json_encode([$schema, $breadcrumb], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_THROW_ON_ERROR) . '</script>';
 }
 
@@ -341,7 +377,7 @@ function stf_detail(array $item, array $related = [], bool $preview = false): st
     if ($layout === 'poster') {
         $coverImage .= '<figcaption>Tap or click the poster to enlarge</figcaption>';
     }
-    $feature = !array_key_exists('show_cover', $item) || $item['show_cover'] ? '<div class="post-feature post-feature--' . $layout . '"><figure class="post-cover">' . $coverImage . '</figure></div>' : '';
+    $feature = !empty($item['cover']) && (!array_key_exists('show_cover', $item) || $item['show_cover']) ? '<div class="post-feature post-feature--' . $layout . '"><figure class="post-cover">' . $coverImage . '</figure></div>' : '';
     $relatedHtml = implode('', array_map(fn($x) => stf_card($x, 1), array_slice($related, 0, 2)));
     $main = '<main id="main" class="post-main"><section class="post-hero"><div class="post-hero-wrap">' .
         '<a class="post-back" href="../updates.html?type=' . $kind . '">← News &amp; Events</a><div class="post-header-meta"><p class="post-kicker">' . stf_h($category) . '</p><span>Published ' . stf_h(stf_date($item['published_at'])) . '</span></div>' .
@@ -505,9 +541,18 @@ function stf_start_session(): void {
     if (empty($_SESSION['csrf'])) { $_SESSION['csrf'] = bin2hex(random_bytes(32)); }
     if (!empty($_SESSION['user'])) {
         $now = time();
-        if ($now - (int)($_SESSION['last_seen'] ?? 0) > 1800 || $now - (int)($_SESSION['login_at'] ?? 0) > 8 * 3600) {
+        $stmt = stf_db()->prepare('SELECT role,approved,must_change_password,session_version FROM users WHERE username = ?');
+        $stmt->execute([$_SESSION['user']]);
+        $user = $stmt->fetch();
+        if (!$user || (int)$user['approved'] !== 1 || (int)$user['session_version'] !== (int)($_SESSION['session_version'] ?? 0)
+            || $now - (int)($_SESSION['last_seen'] ?? 0) > 1800 || $now - (int)($_SESSION['login_at'] ?? 0) > 8 * 3600) {
             $_SESSION = []; session_regenerate_id(true);
-        } else { $_SESSION['last_seen'] = $now; }
+            $_SESSION['csrf'] = bin2hex(random_bytes(32));
+        } else {
+            $_SESSION['last_seen'] = $now;
+            $_SESSION['role'] = $user['role'];
+            $_SESSION['must_change_password'] = (bool)$user['must_change_password'];
+        }
     }
 }
 
@@ -526,18 +571,22 @@ function stf_login(string $username, string $password): bool {
     $stmt = $db->prepare('SELECT COUNT(*) FROM login_attempts WHERE ip = ?');
     $stmt->execute([$ip]);
     if ((int)$stmt->fetchColumn() >= 5) { return false; }
-    $stmt = $db->prepare('SELECT password_hash FROM users WHERE username = ?');
+    $stmt = $db->prepare('SELECT password_hash,role,approved,must_change_password,session_version FROM users WHERE username = ?');
     $stmt->execute([$username]);
-    $hash = $stmt->fetchColumn();
-    if (!$hash || !password_verify($password, $hash)) {
+    $account = $stmt->fetch();
+    if (!$account || (int)$account['approved'] !== 1 || !password_verify($password, $account['password_hash'])) {
         $db->prepare('INSERT INTO login_attempts(ip,attempted_at) VALUES(?,?)')->execute([$ip, time()]);
         return false;
     }
     $db->prepare('DELETE FROM login_attempts WHERE ip = ?')->execute([$ip]);
     session_regenerate_id(true);
     $_SESSION['user'] = $username;
+    $_SESSION['role'] = $account['role'];
+    $_SESSION['session_version'] = (int)$account['session_version'];
+    $_SESSION['must_change_password'] = (bool)$account['must_change_password'];
     $_SESSION['login_at'] = $_SESSION['last_seen'] = time();
     $_SESSION['csrf'] = bin2hex(random_bytes(32));
+    $db->prepare('UPDATE users SET last_login_at = ? WHERE username = ?')->execute([gmdate('c'), $username]);
     return true;
 }
 
@@ -667,7 +716,11 @@ function stf_save_form(bool $persist = true): array {
     if ($original !== '' && !preg_match('/^[a-z0-9-]+$/', $original)) { throw new InvalidArgumentException('Invalid entry ID.'); }
     $existing = $original ? stf_entry($kind, $original) : null;
     if ($original && !$existing) { throw new InvalidArgumentException('Entry not found.'); }
-    $data = $existing ?? [];
+    $duplicate = stf_field('duplicate', 100);
+    if ($duplicate !== '' && !preg_match('/^[a-z0-9-]+$/', $duplicate)) { throw new InvalidArgumentException('Invalid source entry.'); }
+    $source = !$original && $duplicate ? stf_entry($kind, $duplicate) : null;
+    if ($duplicate && !$source) { throw new InvalidArgumentException('Source entry not found.'); }
+    $data = $existing ?? $source ?? [];
     foreach (['title' => 160, 'summary' => 350, 'published_at' => 10, 'category' => 70, 'cover_alt' => 180,
               'body' => 100000, 'source_url' => 1000, 'start_date' => 10, 'end_date' => 10, 'time' => 100,
               'venue' => 200, 'city' => 150, 'registration_url' => 1000] as $field => $max) {
@@ -693,10 +746,15 @@ function stf_save_form(bool $persist = true): array {
     foreach (['source_url', 'registration_url'] as $field) {
         if ($data[$field] !== '' && !stf_url($data[$field])) { throw new InvalidArgumentException("$field must be a full http or https URL."); }
     }
+    $removePublicCover = !empty($_POST['remove_public_cover']);
+    if ($removePublicCover) { unset($data['cover'], $data['cover_card']); }
     $cover = stf_upload($_FILES['cover_file'] ?? []);
     if ($cover) { $data['cover'] = $cover; }
+    if (!empty($_POST['remove_admin_feature'])) { unset($data['admin_feature']); }
+    $adminFeature = stf_upload($_FILES['admin_feature_file'] ?? [], 'card');
+    if ($adminFeature) { $data['admin_feature'] = $adminFeature; }
     $cropFile = $_FILES['cover_crop_file'] ?? [];
-    if (($cropFile['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE || $cover) {
+    if ($cover || (!$removePublicCover && ($cropFile['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE)) {
         $card = stf_upload(($cropFile['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE ? $cropFile : ($_FILES['cover_file'] ?? []), 'card');
         if ($card) { $data['cover_card'] = $card; }
     }
@@ -737,10 +795,11 @@ function stf_save_form(bool $persist = true): array {
 }
 
 function stf_layout(string $title, string $body, bool $signedIn = true): void {
-    $nav = $signedIn ? '<nav><a href="/post-admin/">Dashboard</a><a href="/post-admin/?action=edit&kind=news">New story</a><a href="/post-admin/?action=edit&kind=events">New event</a><a href="/updates.html" target="_blank" rel="noopener">View website ↗</a><form method="post" action="/post-admin/"><input type="hidden" name="action" value="logout">' . stf_csrf() . '<button class="text-button">Log out</button></form></nav>' : '';
+    $settings = $signedIn && ($_SESSION['role'] ?? '') === 'admin' ? '<a href="/post-admin/?action=settings">User settings</a>' : '';
+    $nav = $signedIn ? '<nav><a href="/post-admin/">Dashboard</a><a href="/post-admin/?action=edit&kind=news">New story</a><a href="/post-admin/?action=edit&kind=events">New event</a><a href="/updates.html" target="_blank" rel="noopener">View website ↗</a>' . $settings . '<a href="/post-admin/?action=password">Change password</a><span class="nav-user">' . stf_h($_SESSION['user'] ?? '') . '</span><form method="post" action="/post-admin/"><input type="hidden" name="action" value="logout">' . stf_csrf() . '<button class="text-button">Log out</button></form></nav>' : '';
     echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>' . stf_h($title) . ' | STF Revenue Post Admin</title><link rel="stylesheet" href="/post-admin/editor.css"><style>
     :root{--red:#8f1228;--ink:#281b1e;--line:#e8d9d6;--bg:#faf6f3}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}a{color:var(--red);text-decoration:none}a:hover{text-decoration:underline}header{background:#fff;border-bottom:1px solid var(--line);padding:18px clamp(20px,4vw,60px);display:flex;align-items:center;justify-content:space-between;gap:30px;flex-wrap:wrap}header img{width:145px;height:auto}nav{display:flex;align-items:center;gap:22px;flex-wrap:wrap;font-size:14px;font-weight:600}nav form{margin:0}.text-button{background:none;border:0;color:var(--red);font:inherit;cursor:pointer}main{max-width:1160px;margin:55px auto 100px;padding:0 24px}h1,h2{font-family:Georgia,serif;line-height:1.07;letter-spacing:-.025em}h1{font-size:clamp(43px,5vw,65px);margin:0 0 14px}h2{font-size:30px}.lede{color:#6e5b5f;max-width:700px;margin:0 0 36px}.panel{background:#fff;border:1px solid var(--line);border-radius:22px;padding:clamp(24px,3vw,42px);box-shadow:0 15px 35px #32141b0b;margin-bottom:25px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}.row{display:grid;grid-template-columns:1fr auto;gap:20px;align-items:center;border-top:1px solid var(--line);padding:22px 0}.row h3{margin:0 0 5px;font:600 25px/1.18 Georgia,serif}.row p{margin:0;color:#6e5b5f;font-size:14px}.pill{display:inline-block;background:#f7e9e9;color:var(--red);border-radius:99px;padding:5px 11px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}.pill.draft{background:#f1eeeb;color:#6e5b5f}.button{display:inline-block;border:0;background:var(--red);color:#fff;padding:12px 21px;border-radius:99px;font:600 14px system-ui;cursor:pointer;white-space:nowrap}.button:hover{background:#68101e;text-decoration:none}.button.secondary{background:#fff;color:var(--red);border:1px solid var(--red)}.actions{display:flex;gap:10px;flex-wrap:wrap;margin:25px 0}.admin-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 24px;padding:5px;background:#f4e9e6;border-radius:999px;width:max-content;max-width:100%}.admin-tabs a{padding:9px 19px;border-radius:999px;font-size:14px;font-weight:700;white-space:nowrap}.admin-tabs a.active{background:var(--red);color:#fff;box-shadow:0 5px 15px #5e112124}.field{display:block;margin-bottom:21px;font-size:14px;font-weight:700}.field input,.field textarea,.field select{display:block;margin-top:8px;width:100%;padding:13px 14px;border:1px solid #d6c6c3;border-radius:9px;background:#fffdfa;color:var(--ink);font:16px/1.5 system-ui}.field textarea{min-height:115px;resize:vertical}.field textarea.body{min-height:340px}.field small{display:block;color:#806d70;font-weight:400;margin-top:6px}.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 22px}.notice{padding:15px 18px;border-radius:10px;background:#f5e8dd;color:#6a342a;margin-bottom:24px}.notice.error{background:#ffe8e8;color:#8e1026}.photo{display:flex;gap:18px;align-items:center;padding:15px 0;border-top:1px solid var(--line)}.photo img{width:135px;height:90px;object-fit:cover;border-radius:8px}.photo-fields{flex:1}.muted{color:#74666a}.login{max-width:520px;margin:10vh auto}.login h1{font-size:50px}.preview-banner{position:sticky;top:0;z-index:50;background:#8f1228;color:#fff;text-align:center;padding:12px;font:700 14px system-ui}@media(max-width:700px){main{margin:35px auto 70px}.grid,.form-grid{grid-template-columns:1fr}.row{grid-template-columns:1fr}.photo{align-items:flex-start;flex-direction:column}.photo img{width:100%;height:180px}}
-    </style></head><body><header><a href="/post-admin/"><img src="/assets/stf-logo.webp" alt="STF Revenue"></a>' . $nav . '</header><main>' . $body . '</main>' . ($signedIn ? '<script src="/post-admin/editor.js" defer></script>' : '') . '</body></html>';
+    </style></head><body><header><a class="admin-brand" href="/post-admin/" aria-label="STF Revenue Post Admin"><strong>STF</strong><span>REVENUE<small>POST ADMIN</small></span></a>' . $nav . '</header><main>' . $body . '</main>' . ($signedIn ? '<script src="/post-admin/editor.js" defer></script>' : '') . '</body></html>';
 }
 
 function stf_login_page(?string $error = null): void {
@@ -748,6 +807,131 @@ function stf_login_page(?string $error = null): void {
     stf_layout('Post Admin sign in', '<div class="login"><p class="pill">STF Revenue · Post Admin</p><h1>Welcome back.</h1><p class="lede">Sign in to manage News &amp; Events. Your drafts stay private until you publish them.</p>' . $message .
         '<form class="panel" method="post" action="/post-admin/"><input type="hidden" name="action" value="login">' . stf_csrf() .
         '<label class="field">Username<input name="username" autocomplete="username" placeholder="postadmin or staff username" required></label><label class="field">Password<input type="password" name="password" autocomplete="current-password" required></label><button class="button" type="submit">Sign in →</button></form></div>', false);
+}
+
+function stf_password_page(?string $error = null): void {
+    $notice = $error ? '<div class="notice error">' . stf_h($error) . '</div>' : '';
+    $required = !empty($_SESSION['must_change_password']);
+    stf_layout('Change password', '<p class="pill">Account security</p><h1>' . ($required ? 'Set your own password.' : 'Change password.') . '</h1><p class="lede">' . ($required ? 'Your temporary password must be changed before you can use Post Admin.' : 'Use a unique password of at least 12 characters.') . '</p>' . $notice .
+        '<form class="panel account-form" method="post" action="/post-admin/"><input type="hidden" name="action" value="change_password">' . stf_csrf() .
+        '<label class="field">Current password<input type="password" name="current_password" autocomplete="current-password" required></label>' .
+        '<label class="field">New password<input type="password" name="new_password" minlength="12" autocomplete="new-password" required></label>' .
+        '<label class="field">Confirm new password<input type="password" name="confirm_password" minlength="12" autocomplete="new-password" required></label>' .
+        '<button class="button" type="submit">Update password →</button></form>');
+}
+
+function stf_settings_page(?string $error = null): void {
+    stf_require_admin();
+    $flash = $_SESSION['flash'] ?? ''; unset($_SESSION['flash']);
+    $notice = $error ? '<div class="notice error">' . stf_h($error) . '</div>' : ($flash ? '<div class="notice">' . stf_h($flash) . '</div>' : '');
+    $users = stf_db()->query('SELECT username,role,approved,must_change_password,created_at,created_by,last_login_at FROM users ORDER BY username')->fetchAll();
+    $rows = '';
+    foreach ($users as $user) {
+        $username = $user['username'];
+        $status = (int)$user['approved'];
+        $statusLabel = $status === 1 ? (!empty($user['must_change_password']) ? 'Active · password change due' : 'Active') : ($status === 0 ? 'Pending approval' : 'Suspended');
+        $same = $username === ($_SESSION['user'] ?? '');
+        $actions = '';
+        if ($status !== 1) {
+            $actions .= '<form method="post"><input type="hidden" name="action" value="approve_user"><input type="hidden" name="target" value="' . stf_h($username) . '">' . stf_csrf() . '<button class="button" type="submit">Approve access</button></form>';
+        } elseif (!$same) {
+            $actions .= '<form method="post"><input type="hidden" name="action" value="suspend_user"><input type="hidden" name="target" value="' . stf_h($username) . '">' . stf_csrf() . '<button class="button secondary" type="submit">Suspend access</button></form>';
+        }
+        $options = '';
+        foreach (['editor' => 'Editor · posts only', 'admin' => 'Administrator · users and posts'] as $role => $label) {
+            $options .= '<option value="' . $role . '"' . ($user['role'] === $role ? ' selected' : '') . '>' . $label . '</option>';
+        }
+        $roleForm = $same ? '' : '<form method="post"><input type="hidden" name="action" value="set_role"><input type="hidden" name="target" value="' . stf_h($username) . '">' . stf_csrf() . '<label class="field">Role<select name="role">' . $options . '</select></label><button class="button secondary" type="submit">Update role</button></form>';
+        $resetForm = $same ? '' : '<form method="post"><input type="hidden" name="action" value="reset_user_password"><input type="hidden" name="target" value="' . stf_h($username) . '">' . stf_csrf() . '<label class="field">New temporary password<input type="password" name="temporary_password" minlength="12" autocomplete="new-password" required></label><button class="button secondary" type="submit">Reset password</button></form>';
+        $rows .= '<article class="staff-user"><div><strong>' . stf_h($username) . '</strong><span class="staff-status">' . stf_h($statusLabel) . '</span><p>' . stf_h(ucfirst($user['role'])) . ' · Last sign-in: ' . stf_h($user['last_login_at'] ?: 'Never') . '</p></div><div class="staff-actions">' . $actions . '</div><details class="staff-details"><summary>Account details and controls</summary><p>Created ' . stf_h($user['created_at'] ?: 'before user management') . ' by ' . stf_h($user['created_by'] ?: 'setup') . '</p>' . $roleForm . $resetForm . '</details></article>';
+    }
+    $activity = '';
+    foreach (stf_db()->query('SELECT actor,action,target,occurred_at FROM user_activity ORDER BY id DESC LIMIT 20') as $entry) {
+        $activity .= '<li>' . stf_h($entry['actor']) . ' · ' . stf_h($entry['action']) . ' · ' . stf_h($entry['target']) . ' · ' . stf_h($entry['occurred_at']) . '</li>';
+    }
+    stf_layout('User settings', '<p class="pill">Post Admin settings</p><h1>Users &amp; access</h1><p class="lede">Only administrators can add, approve or suspend staff accounts. Editors can manage posts but cannot manage users.</p>' . $notice .
+        '<section class="panel"><h2>Add a staff user</h2><p class="panel-intro">Create a pending account, then approve it when you are ready. Share the temporary password privately; the new user must replace it at first sign-in.</p>' .
+        '<form method="post" class="account-form"><input type="hidden" name="action" value="add_user">' . stf_csrf() .
+        '<label class="field">Username<input name="new_username" pattern="[A-Za-z0-9_.-]{3,40}" minlength="3" maxlength="40" autocomplete="off" required><small>3–40 letters, numbers, dots, hyphens or underscores.</small></label>' .
+        '<label class="field">Temporary password<input id="temporary-password" type="password" name="temporary_password" minlength="12" autocomplete="new-password" required></label>' .
+        '<div class="password-tools"><button type="button" class="button secondary" id="generate-password">Generate strong password</button><label><input type="checkbox" id="show-temporary-password"> Show password</label></div>' .
+        '<label class="field">Role<select name="role"><option value="editor">Editor · posts only</option><option value="admin">Administrator · users and posts</option></select></label>' .
+        '<button class="button" type="submit">Create pending user →</button></form></section>' .
+        '<section class="panel"><h2>Staff accounts</h2><div class="staff-list">' . $rows . '</div></section>' .
+        '<details class="panel editor-options"><summary>Recent user activity</summary><ol class="user-activity">' . ($activity ?: '<li>No user changes yet.</li>') . '</ol></details>');
+}
+
+function stf_user_action(string $action): string {
+    stf_require_admin();
+    $db = stf_db();
+    if ($action === 'add_user') {
+        $username = stf_field('new_username', 40);
+        $password = stf_field('temporary_password', 1024);
+        $role = stf_field('role', 10);
+        if (!preg_match('/^[a-zA-Z0-9_.-]{3,40}$/', $username)) { throw new InvalidArgumentException('Choose a valid username.'); }
+        if (strlen($password) < 12) { throw new InvalidArgumentException('Temporary password must have at least 12 characters.'); }
+        if (!in_array($role, ['editor', 'admin'], true)) { throw new InvalidArgumentException('Choose a valid role.'); }
+        $stmt = $db->prepare('SELECT 1 FROM users WHERE username = ?'); $stmt->execute([$username]);
+        if ($stmt->fetchColumn()) { throw new InvalidArgumentException('That username is already in use.'); }
+        $db->prepare('INSERT INTO users(username,password_hash,role,approved,must_change_password,session_version,created_at,created_by) VALUES(?,?,?,?,?,?,?,?)')
+            ->execute([$username, password_hash($password, PASSWORD_ARGON2ID), $role, 0, 1, 1, gmdate('c'), $_SESSION['user']]);
+        stf_user_audit('Created pending ' . $role, $username);
+        return 'Pending user created. Approve access before the user can sign in.';
+    }
+    $target = stf_field('target', 40);
+    $stmt = $db->prepare('SELECT username,role,approved FROM users WHERE username = ?'); $stmt->execute([$target]);
+    $user = $stmt->fetch();
+    if (!$user) { throw new InvalidArgumentException('User not found.'); }
+    if ($action === 'approve_user') {
+        if ((int)$user['approved'] === 1) { return 'User is already active.'; }
+        $db->prepare('UPDATE users SET approved = 1, session_version = session_version + 1 WHERE username = ?')->execute([$target]);
+        stf_user_audit('Approved access', $target);
+        return 'User approved and can now sign in.';
+    }
+    if ($action === 'suspend_user') {
+        if ($target === $_SESSION['user']) { throw new InvalidArgumentException('You cannot suspend your own account.'); }
+        $db->prepare('UPDATE users SET approved = 2, session_version = session_version + 1 WHERE username = ?')->execute([$target]);
+        stf_user_audit('Suspended access', $target);
+        return 'User access suspended.';
+    }
+    if ($action === 'set_role') {
+        $role = stf_field('role', 10);
+        if (!in_array($role, ['editor', 'admin'], true)) { throw new InvalidArgumentException('Choose a valid role.'); }
+        if ($target === $_SESSION['user'] && $role !== 'admin') { throw new InvalidArgumentException('You cannot remove your own administrator access.'); }
+        if ($user['role'] === $role) { return 'Role is unchanged.'; }
+        $db->prepare('UPDATE users SET role = ?, session_version = session_version + 1 WHERE username = ?')->execute([$role, $target]);
+        stf_user_audit('Changed role to ' . $role, $target);
+        return 'User role updated.';
+    }
+    if ($action === 'reset_user_password') {
+        if ($target === $_SESSION['user']) { throw new InvalidArgumentException('Use Change password for your own account.'); }
+        $password = stf_field('temporary_password', 1024);
+        if (strlen($password) < 12) { throw new InvalidArgumentException('Temporary password must have at least 12 characters.'); }
+        $db->prepare('UPDATE users SET password_hash = ?, must_change_password = 1, session_version = session_version + 1 WHERE username = ?')
+            ->execute([password_hash($password, PASSWORD_ARGON2ID), $target]);
+        stf_user_audit('Reset temporary password', $target);
+        return 'Temporary password saved. The user must replace it at next sign-in.';
+    }
+    throw new InvalidArgumentException('Unknown user action.');
+}
+
+function stf_change_password(): void {
+    $current = stf_field('current_password', 1024);
+    $new = stf_field('new_password', 1024);
+    $confirm = stf_field('confirm_password', 1024);
+    $username = (string)$_SESSION['user'];
+    $stmt = stf_db()->prepare('SELECT password_hash FROM users WHERE username = ?'); $stmt->execute([$username]);
+    $hash = $stmt->fetchColumn();
+    if (!$hash || !password_verify($current, $hash)) { throw new InvalidArgumentException('Current password is incorrect.'); }
+    if (strlen($new) < 12 || $new !== $confirm || password_verify($new, $hash)) {
+        throw new InvalidArgumentException('Choose a different password of at least 12 characters and confirm it.');
+    }
+    stf_db()->prepare('UPDATE users SET password_hash = ?, must_change_password = 0, session_version = session_version + 1 WHERE username = ?')
+        ->execute([password_hash($new, PASSWORD_ARGON2ID), $username]);
+    $_SESSION['session_version']++;
+    $_SESSION['must_change_password'] = false;
+    session_regenerate_id(true);
+    stf_user_audit('Changed password', $username);
 }
 
 function stf_dashboard(string $kind = 'news'): void {
@@ -768,7 +952,9 @@ function stf_dashboard(string $kind = 'news'): void {
         }
         if ($history !== '') { $record .= '<details class="audit-history"><summary>Activity record</summary><ol>' . $history . '</ol></details>'; }
         $view = $draft ? $preview : '/' . $kind . '/' . rawurlencode($item['slug']) . '.html';
-        $rows .= '<div class="row"><div><span class="pill' . ($draft ? ' draft' : '') . '">' . ($draft ? 'Draft' : 'Published') . '</span><h3>' . stf_h($item['title']) . '</h3><p>' . stf_h(stf_date($item['published_at'] ?? '')) . ' · ' . stf_h($item['summary'] ?? '') . '</p><details class="row-more"><summary>More actions &amp; activity</summary><a href="' . stf_h($copy) . '">Duplicate this post</a>' . $record . '</details></div><div class="actions"><a class="button secondary" href="' . stf_h($view) . '" target="_blank" rel="noopener">' . ($draft ? 'Preview draft' : 'View on website') . '</a><a class="button" href="' . stf_h($edit) . '">Edit</a></div></div>';
+        $thumbnail = $item['admin_feature'] ?? $item['cover_card'] ?? $item['cover'] ?? '';
+        $image = $thumbnail ? '<img class="row-feature" src="' . stf_h(stf_admin_image_url($thumbnail)) . '" alt="Private Post Admin preview for ' . stf_h($item['title']) . '" loading="lazy">' : '<div class="row-feature row-feature-empty">No image</div>';
+        $rows .= '<div class="row"><div class="row-main">' . $image . '<div><span class="pill' . ($draft ? ' draft' : '') . '">' . ($draft ? 'Draft' : 'Published') . '</span><h3>' . stf_h($item['title']) . '</h3><p>' . stf_h(stf_date($item['published_at'] ?? '')) . ' · ' . stf_h($item['summary'] ?? '') . '</p><details class="row-more"><summary>More actions &amp; activity</summary><a href="' . stf_h($copy) . '">Duplicate this post</a>' . $record . '</details></div></div><div class="actions"><a class="button secondary" href="' . stf_h($view) . '" target="_blank" rel="noopener">' . ($draft ? 'Preview draft' : 'View on website') . '</a><a class="button" href="' . stf_h($edit) . '">Edit</a></div></div>';
     }
     if ($rows === '') { $rows = '<p class="muted">No entries yet.</p>'; }
     $tabs = '<div class="admin-tabs" aria-label="Manage content"><a href="/post-admin/?kind=news"' . ($kind === 'news' ? ' class="active" aria-current="page"' : '') . '>News & Insights</a><a href="/post-admin/?kind=events"' . ($kind === 'events' ? ' class="active" aria-current="page"' : '') . '>Events</a></div>';
@@ -841,7 +1027,7 @@ function stf_block_editor(array $block, string $id): string {
 
 function stf_edit_page(string $kind, string $slug = '', ?string $error = null): void {
     if (!in_array($kind, ['news', 'events'], true) || $slug && !preg_match('/^[a-z0-9-]+$/', $slug)) { http_response_code(404); exit; }
-    $duplicate = !$slug ? (string)($_GET['duplicate'] ?? '') : '';
+    $duplicate = !$slug ? (string)($_GET['duplicate'] ?? $_POST['duplicate'] ?? '') : '';
     if ($duplicate !== '' && !preg_match('/^[a-z0-9-]+$/', $duplicate)) { http_response_code(404); exit; }
     $item = $slug ? stf_entry($kind, $slug) : ($duplicate ? stf_entry($kind, $duplicate) : null);
     if ($slug && !$item) { http_response_code(404); exit; }
@@ -860,8 +1046,8 @@ function stf_edit_page(string $kind, string $slug = '', ?string $error = null): 
     }
     $notice = $error ? '<div class="notice error">' . stf_h($error) . ' Review the fields below. Select image files again before saving.</div>' : '';
     $title = $kind === 'news' ? 'story' : 'event';
-    $form = '<form id="post-editor-form" method="post" action="/post-admin/" enctype="multipart/form-data"><input type="hidden" name="action" value="save"><input type="hidden" name="kind" value="' . $kind . '"><input type="hidden" name="slug" value="' . stf_h($slug) . '">' . stf_csrf();
-    $form .= '<div class="editor-steps" aria-label="Posting steps"><span><b>1</b> Details</span><span><b>2</b> Cover</span><span><b>3</b> Write</span><span><b>4</b> Preview &amp; publish</span></div>';
+    $form = '<form id="post-editor-form" method="post" action="/post-admin/" enctype="multipart/form-data"><input type="hidden" name="action" value="save"><input type="hidden" name="kind" value="' . $kind . '"><input type="hidden" name="slug" value="' . stf_h($slug) . '"><input type="hidden" name="duplicate" value="' . stf_h($duplicate) . '">' . stf_csrf();
+    $form .= '<div class="editor-steps" aria-label="Posting steps"><span><b>1</b> Details</span><span><b>2</b> Images</span><span><b>3</b> Write</span><span><b>4</b> Preview &amp; publish</span></div>';
     $form .= '<div class="panel"><p class="step-label">Step 1 · Post details</p><h2>What is this about?</h2>' . stf_input('Title', 'title', $item['title'] ?? '', 'text', 'A clear headline that works on archive cards and search results.', true);
     $form .= '<label class="field">Short summary<textarea name="summary" rows="3" required>' . stf_h($item['summary'] ?? '') . '</textarea><small>One or two sentences. This also becomes the search description.</small></label>';
     $form .= '<div class="form-grid">' . stf_input('Publication date', 'published_at', $item['published_at'] ?? '', 'date', '', true);
@@ -878,8 +1064,17 @@ function stf_edit_page(string $kind, string $slug = '', ?string $error = null): 
             stf_input('Local time', 'time', $item['time'] ?? '', 'text', 'For example, 10:00–18:00') . stf_input('Venue', 'venue', $item['venue'] ?? '') . stf_input('City / country', 'city', $item['city'] ?? '') . stf_input('Registration link', 'registration_url', $item['registration_url'] ?? '', 'url') . '</div>';
         $form .= '<label class="field checkbox-field"><input type="checkbox" name="show_event_info" value="1"' . (!array_key_exists('show_event_info', $item) || $item['show_event_info'] ? ' checked' : '') . '> Show standard event details below the cover</label>';
     }
-    $form .= '</div><div class="panel"><p class="step-label">Step 2 · Image</p><h2>Cover photo</h2><p class="panel-intro">Choose one image for the listing and article. Drag to frame it; the website makes the 1200 × 750 px cover automatically.</p>';
-    if (!empty($item['cover'])) { $form .= '<div class="photo"><img src="' . stf_h(stf_admin_image_url($item['cover'])) . '" alt=""><span class="muted">Current full image in article</span></div>'; }
+    $form .= '</div><div class="panel"><p class="step-label">Step 2 · Images</p><h2>Featured image</h2><p class="panel-intro">This thumbnail appears only in Post Admin so staff can recognise the story. Visitors cannot see this file.</p>';
+    if (!empty($item['admin_feature'])) {
+        $form .= '<div class="photo"><img src="' . stf_h(stf_admin_image_url($item['admin_feature'])) . '" alt=""><span class="muted">Current private featured image</span></div>';
+        $form .= '<label class="field checkbox-field"><input type="checkbox" name="remove_admin_feature" value="1"> Remove private featured image</label>';
+    }
+    $form .= '<label class="field">Upload private featured image<input type="file" name="admin_feature_file" accept="image/jpeg,image/png,image/webp"><small>Optional. Automatically resized to 1200 × 750 px WebP. Stored privately and shown only to signed-in Post Admin users.</small></label>';
+    $form .= '<details class="editor-options public-cover-options"' . (!empty($item['cover']) ? ' open' : '') . '><summary>Public story cover (optional)</summary><p class="panel-intro">This separate photo appears on the public News &amp; Events card and article. Leave it empty when you do not want a public image.</p>';
+    if (!empty($item['cover'])) {
+        $form .= '<div class="photo"><img src="' . stf_h(stf_admin_image_url($item['cover'])) . '" alt=""><span class="muted">Current public story cover</span></div>';
+        $form .= '<label class="field checkbox-field"><input type="checkbox" name="remove_public_cover" value="1"> Remove public cover from the card and article</label>';
+    }
     $form .= '<label class="field">Cover photo<input type="file" name="cover_file" accept="image/jpeg,image/png,image/webp"><small>Upload a high quality image. The archive cover is always 1200 × 750 px (16:10); the full image remains available in the article. JPEG, PNG or WebP, up to 8 MB.</small></label>' .
         stf_input('Cover photo description', 'cover_alt', $item['cover_alt'] ?? '', 'text', 'Describe the visible photo for accessibility.');
     $form .= '<div class="cover-crop-editor" data-cover-crop data-source="' . stf_h(!empty($item['cover']) ? stf_admin_image_url($item['cover']) : '') . '"><div class="crop-stage"><canvas width="1200" height="750" aria-label="Cover crop preview"></canvas><span class="crop-placeholder">Choose a cover photo to position it here</span></div><div class="crop-controls"><label>Zoom <input type="range" min="1" max="3" step="0.01" value="1" data-crop-zoom></label><span>Drag the image to position it in the 1200 × 750 px frame.</span></div><input type="file" name="cover_crop_file" accept="image/webp" hidden data-cover-crop-file></div>';
@@ -889,7 +1084,7 @@ function stf_edit_page(string $kind, string $slug = '', ?string $error = null): 
         $form .= '<option value="' . $value . '"' . ($currentLayout === $value ? ' selected' : '') . '>' . $label . '</option>';
     }
     $form .= '</select><small>Portrait posters stay fully visible, with event details below. Click any published image to enlarge it in a lightbox.</small></label>';
-    $form .= '<label class="field checkbox-field"><input type="checkbox" name="show_cover" value="1"' . (!array_key_exists('show_cover', $item) || $item['show_cover'] ? ' checked' : '') . '> Show cover image at the top of the post</label></details></div>';
+    $form .= '<label class="field checkbox-field"><input type="checkbox" name="show_cover" value="1"' . (!array_key_exists('show_cover', $item) || $item['show_cover'] ? ' checked' : '') . '> Show public cover image at the top of the post</label></details></details></div>';
     $form .= '<div class="panel editor-content"><p class="step-label">Step 3 · Article</p><h2>Write your post</h2><p class="panel-intro">Start with the text below. A few short paragraphs are enough. Add photos, a gallery or a button only when you need them.</p><div id="editor-blocks"' . (count(stf_editor_blocks($item)) > 1 ? ' class="expanded"' : '') . '>';
     foreach (stf_editor_blocks($item) as $i => $block) { $form .= stf_block_editor($block, 'b' . $i); }
     $form .= '</div><button class="editor-expand" type="button" id="editor-expand" aria-expanded="' . (count(stf_editor_blocks($item)) > 1 ? 'true' : 'false') . '">' . (count(stf_editor_blocks($item)) > 1 ? 'Hide additional content tools' : '+ Add photos, gallery, details or buttons') . '</button><div class="block-add" aria-label="Add content block">';
@@ -930,13 +1125,14 @@ function run_admin(): void {
     if (!is_file(STF_PRIVATE . '/content.sqlite') || !is_file(STF_PRIVATE . '/key.bin')) {
         http_response_code(503); exit('Admin is not initialized. Run php private/setup.php on the server.');
     }
+    stf_user_schema();
     stf_start_session();
     $action = (string)((($_GET['action'] ?? '') === 'preview_form') ? 'preview_form' : ($_POST['action'] ?? $_GET['action'] ?? 'dashboard'));
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         stf_check_csrf();
         if ($action === 'login') {
             if (stf_login(trim((string)($_POST['username'] ?? '')), (string)($_POST['password'] ?? ''))) {
-                header('Location: /post-admin/', true, 303); exit;
+                header('Location: /post-admin/' . (!empty($_SESSION['must_change_password']) ? '?action=password' : ''), true, 303); exit;
             }
             stf_login_page('Sign-in failed. Check your details or wait 15 minutes after repeated attempts.'); return;
         }
@@ -946,6 +1142,20 @@ function run_admin(): void {
             $_SESSION = []; session_destroy();
             setcookie('STFADMIN', '', ['expires' => time() - 3600, 'path' => '/post-admin', 'secure' => !empty($_SERVER['HTTPS']), 'httponly' => true, 'samesite' => 'Strict']);
             header('Location: /post-admin/', true, 303); exit;
+        }
+        if ($action === 'change_password') {
+            try {
+                stf_change_password();
+                $_SESSION['flash'] = 'Password updated.';
+                header('Location: /post-admin/', true, 303); exit;
+            } catch (Throwable $error) { stf_password_page($error->getMessage()); return; }
+        }
+        if (!empty($_SESSION['must_change_password'])) { header('Location: /post-admin/?action=password', true, 303); exit; }
+        if (in_array($action, ['add_user', 'approve_user', 'suspend_user', 'set_role', 'reset_user_password'], true)) {
+            try {
+                $_SESSION['flash'] = stf_user_action($action);
+                header('Location: /post-admin/?action=settings', true, 303); exit;
+            } catch (Throwable $error) { stf_settings_page($error->getMessage()); return; }
         }
         if ($action === 'save') {
             try {
@@ -974,6 +1184,9 @@ function run_admin(): void {
         http_response_code(400); exit('Unknown action.');
     }
     if (empty($_SESSION['user'])) { stf_login_page(); return; }
+    if (!empty($_SESSION['must_change_password']) && $action !== 'password') { header('Location: /post-admin/?action=password', true, 303); exit; }
+    if ($action === 'password') { stf_password_page(); return; }
+    if ($action === 'settings') { stf_settings_page(); return; }
     if ($action === 'edit') { stf_edit_page((string)($_GET['kind'] ?? 'news'), (string)($_GET['slug'] ?? '')); return; }
     if ($action === 'preview') {
         $kind = (string)($_GET['kind'] ?? ''); $slug = (string)($_GET['slug'] ?? '');
