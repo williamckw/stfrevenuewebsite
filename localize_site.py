@@ -30,6 +30,17 @@ MANUAL = {
            "Why Malaysia": "Mengapa Malaysia", "FAQs": "Soalan Lazim", "Contact Us": "Hubungi Kami",
            "Book a Consultation": "Tempah Konsultasi", "Book a consultation": "Tempah konsultasi",
            "Know what each cost covers": "Fahami fungsi setiap kos",
+           "STF REVENUE · EXCHANGE 106, TRX": "STF REVENUE · EXCHANGE 106, TRX",
+           "Support for what follows.": "Sokongan untuk langkah seterusnya.",
+           "Malaysia My Second Home": "Malaysia My Second Home",
+           "Understanding Malaysia My Second Home": "Memahami program Malaysia My Second Home",
+           "Business setup & connections": "Penubuhan perniagaan & jaringan",
+           "Business & connections": "Perniagaan & jaringan",
+           "Coordinate application work and relevant specialists.": "Selaraskan proses permohonan dan pakar yang berkaitan.",
+           "04 · SETTLE": "04 · MENETAP",
+           "01 · LIVE": "01 · TINGGAL",
+           "Dependants, renewals and permitted activities": "Tanggungan, pembaharuan dan aktiviti yang dibenarkan",
+           "Licensing and regulatory guidance": "Panduan pelesenan dan peraturan",
            "Make Malaysia your": "Jadikan Malaysia", "second home.": "rumah kedua anda.",
            "Your Complete": "Perjalanan Lengkap Anda", "Malaysia Journey": "di Malaysia",
            "Choose a place to": "Cari tempat untuk", "belong.": "menetap.",
@@ -81,6 +92,9 @@ MANUAL["en"].update({
 })
 MANUAL["zh-Hans"].update({
     "Your gateway to": "开启您的", "Malaysia.": "马来西亚之旅。",
+    "Business setup & connections": "企业设立与商务联系",
+    "Coordinate application work and relevant specialists.": "协调申请流程及相关专业人士。",
+    "01 · LIVE": "01 · 居留",
     "Support for what follows.": "从申请到落地，持续为您提供支持。",
     "Choose a place to": "找到属于您的", "belong.": "理想家园。",
     "Make a move with": "每一步投资", "clarity.": "都更清晰。",
@@ -211,8 +225,10 @@ def translate(catalog, source, target, text, missing=None):
         return text
     if target == "ms":
         result = re.sub(r"\bPendapatan STF\b", "STF Revenue", result, flags=re.I)
-        if "Exchange 106" in text:
+        if re.search(r"Exchange 106", text, flags=re.I):
             result = re.sub(r"\bPertukaran 106\b", "Exchange 106", result, flags=re.I)
+        if re.search(r"Malaysia My Second Home", text, flags=re.I):
+            result = result.replace("Malaysia Rumah Kedua Saya", "Malaysia My Second Home")
         if "STF Group" in text:
             result = re.sub(r"\bKumpulan STF\b", "STF Group", result, flags=re.I)
         if re.search(r"one.stop", text, flags=re.I):
@@ -223,6 +239,7 @@ def translate(catalog, source, target, text, missing=None):
             result = re.sub(r"\b[Pp]emimpin\b", "pemohon utama", result)
         if re.search(r"dependant", text, flags=re.I):
             result = result.replace("caj pas anak", "caj pas tanggungan")
+            result = result.replace("Penghidap", "Tanggungan").replace("penghidap", "tanggungan")
         if re.search(r"\bSilver\b", text):
             result = re.sub(r"\b[Pp]erak\b", "Silver", result)
         if re.search(r"\bGold\b", text):
