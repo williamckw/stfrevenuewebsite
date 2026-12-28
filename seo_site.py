@@ -21,6 +21,7 @@ GOOGLE_TAG_ID = SETTINGS.get("ga4_measurement_id", "").strip()
 GOOGLE_ADS_ID = SETTINGS.get("google_ads_id", "").strip()
 GTM_ID = SETTINGS.get("google_tag_manager_id", "").strip()
 GOOGLE_SITE_VERIFICATION = SETTINGS.get("google_site_verification", "").strip()
+BING_SITE_VERIFICATION = SETTINGS.get("bing_site_verification", "").strip()
 for value, pattern in ((GOOGLE_TAG_ID, r"G-[A-Z0-9]+"),
                        (GOOGLE_ADS_ID, r"AW-[0-9]+"),
                        (GTM_ID, r"GTM-[A-Z0-9]+")):
@@ -103,6 +104,7 @@ def seo_block(key):
          "inLanguage": "en-MY"},
         {"@type": "WebPage", "@id": url + "#webpage", "url": url,
          "name": title, "description": description,
+         "primaryImageOfPage": image_url,
          "isPartOf": {"@id": website_id}, "about": {"@id": organization_id},
          "inLanguage": "en-MY"},
     ]
@@ -144,6 +146,8 @@ def seo_block(key):
     ]
     if GOOGLE_SITE_VERIFICATION:
         tags.append(f'<meta name="google-site-verification" content="{e(GOOGLE_SITE_VERIFICATION)}">')
+    if BING_SITE_VERIFICATION:
+        tags.append(f'<meta name="msvalidate.01" content="{e(BING_SITE_VERIFICATION)}">')
     return "\n".join(tags)
 
 

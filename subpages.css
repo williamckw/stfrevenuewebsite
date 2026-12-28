@@ -497,6 +497,22 @@
  .header .brand-logo{width:116px}
  .header .contact-button{padding:9px 11px;font-size:10px}
 }
+/* Let the desktop menu breathe as the screen grows, without widening mobile menus. */
+@media(min-width:1251px){
+ .header,.header.scrolled{padding-inline:max(28px,calc((100% - 1540px)/2));gap:clamp(14px,1.4vw,24px)}
+ .header .nav{max-width:850px;flex-basis:850px}
+ .header .nav>a{padding-inline:clamp(14px,1.1vw,19px)}
+}
+/* Mobile hero copy and artwork each have their own space; the full image stays visible. */
+@media(max-width:540px){
+ .inner-hero,.inner-hero.has-mobile-hero,.content-upgrade .inner-hero,.service-page .inner-hero{
+  display:block;min-height:0;padding:0;background:#fbf7f3;background-image:none;
+ }
+ .inner-hero-copy,.content-upgrade .inner-hero-copy,.service-page .inner-hero-copy{
+  width:100%;max-width:none;padding:48px 7% 38px;
+ }
+ .inner-hero::after{content:"";display:block;width:100%;aspect-ratio:16/9;background-image:var(--hero-image-mobile,var(--hero-image));background-size:contain;background-position:center;background-repeat:no-repeat;background-color:#eee5df}
+}
 /* Programme pages: clearer visual pauses and expandable key facts. */
 .content-upgrade .commitment-grid{align-items:start}
 .content-upgrade .commitment-card{transition:transform .25s ease,border-color .25s ease,box-shadow .25s ease}

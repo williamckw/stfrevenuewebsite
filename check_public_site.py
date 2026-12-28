@@ -24,6 +24,7 @@ class Page(HTMLParser):
         self.description = []
         self.links = []
         self.images = []
+        self.meta = {}
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
@@ -39,6 +40,11 @@ class Page(HTMLParser):
             self.canonical.append(attrs.get("href", ""))
         elif tag == "meta" and attrs.get("name") == "description":
             self.description.append(attrs.get("content", ""))
+            self.meta["description"] = attrs.get("content", "")
+        elif tag == "meta":
+            key = attrs.get("property") or attrs.get("name")
+            if key:
+                self.meta[key] = attrs.get("content", "")
         elif tag == "a":
             self.links.append(attrs)
         elif tag == "img":
@@ -74,6 +80,21 @@ def main():
             errors.append(f"{prefix}: expected one H1, found {page.h1}")
         if not page.title.strip() or len(page.description) != 1 or not page.description[0].strip():
             errors.append(f"{prefix}: missing title or description")
+        if "STF Revenue" not in page.title:
+            errors.append(f"{prefix}: title should identify STF Revenue")
+        for key in ("og:title", "og:description", "og:image", "og:image:alt",
+                    "og:image:width", "og:image:height", "twitter:card", "twitter:image"):
+            if not page.meta.get(key):
+                errors.append(f"{prefix}: missing {key}")
+        preview = page.meta.get("og:image", "")
+        if preview and preview.startswith(BASE + "assets/social/"):
+            card = ROOT / "assets" / "social" / Path(urlsplit(preview).path).name
+            if not card.exists() or not card.read_bytes().startswith(b"\xff\xd8"):
+                errors.append(f"{prefix}: branded preview image is missing or invalid")
+            elif card.stat().st_size > 225_000:
+                errors.append(f"{prefix}: branded preview image is too large")
+        else:
+            errors.append(f"{prefix}: missing page-specific branded preview image")
         if len(page.canonical) != 1 or not page.canonical[0].startswith(BASE):
             errors.append(f"{prefix}: canonical URL does not use the published address")
         else:
