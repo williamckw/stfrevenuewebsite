@@ -19,7 +19,10 @@ if (blockList) {
   const setExpanded = expanded => {
     blockList.classList.toggle('expanded', expanded);
     expandButton?.setAttribute('aria-expanded', String(expanded));
-    if (expandButton) expandButton.textContent = expanded ? 'Hide additional content tools' : '+ Add photos, gallery, details or buttons';
+    if (expandButton) {
+      expandButton.textContent = expanded ? 'Hide additional content tools' : '+ Add photos, gallery, details or buttons';
+      window.stfTranslateAdmin?.(expandButton);
+    }
   };
   expandButton?.addEventListener('click', () => setExpanded(!blockList.classList.contains('expanded')));
   document.querySelectorAll('[data-add-block]').forEach(button => {
@@ -31,6 +34,7 @@ if (blockList) {
       const id = `n${nextBlock++}`;
       blockList.insertAdjacentHTML('beforeend', template.innerHTML.replaceAll('__ID__', id));
       const newBlock = blockList.lastElementChild;
+      window.stfTranslateAdmin?.(newBlock);
       newBlock.scrollIntoView({behavior: 'smooth', block: 'center'});
       newBlock.querySelector('textarea, input:not([type="hidden"]), select')?.focus({preventScroll: true});
     });
@@ -64,19 +68,22 @@ if (categoryEditor && categoryInput) {
       return true;
     }
     if (existing.length >= 8) {
-      categoryInput.setCustomValidity('Use up to eight categories.');
+      categoryInput.setCustomValidity(window.stfAdminT?.('Use up to eight categories.') || 'Use up to eight categories.');
       categoryInput.reportValidity();
       return false;
     }
     const chip = document.createElement('span');
     chip.className = 'category-chip';
-    chip.append(document.createTextNode(name));
+    const categoryName = document.createElement('span');
+    categoryName.dataset.adminContent = '';
+    categoryName.textContent = name;
+    chip.append(categoryName);
     const hidden = document.createElement('input');
     hidden.type = 'hidden'; hidden.name = 'categories[]'; hidden.value = name;
     chip.append(hidden);
     const remove = document.createElement('button');
     remove.type = 'button'; remove.dataset.removeCategory = '';
-    remove.setAttribute('aria-label', `Remove ${name}`);
+    remove.setAttribute('aria-label', `${window.stfAdminT?.('Remove') || 'Remove'} ${name}`);
     remove.textContent = '×';
     chip.append(remove);
     categoryEditor.insertBefore(chip, categoryInput);
@@ -172,10 +179,10 @@ if (cropRoot && postForm) {
     event.preventDefault();
     const submitter = event.submitter;
     await imageReady;
-    if (!image) { window.alert('Please choose a valid cover image.'); return; }
+    if (!image) { window.alert(window.stfAdminT?.('Please choose a valid cover image.') || 'Please choose a valid cover image.'); return; }
     draw();
     const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', 0.82));
-    if (!blob) { window.alert('Could not prepare the cover image.'); return; }
+    if (!blob) { window.alert(window.stfAdminT?.('Could not prepare the cover image.') || 'Could not prepare the cover image.'); return; }
     const transfer = new DataTransfer();
     transfer.items.add(new File([blob], 'cover-card.webp', {type: 'image/webp'}));
     cropFile.files = transfer.files;

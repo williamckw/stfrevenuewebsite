@@ -27,6 +27,7 @@ def main():
     (public / "admin").mkdir()
     shutil.copy2(ROOT / "selfhost" / "index.php", public / "post-admin" / "index.php")
     shutil.copy2(ROOT / "selfhost" / "editor.js", public / "post-admin" / "editor.js")
+    shutil.copy2(ROOT / "selfhost" / "admin-i18n.js", public / "post-admin" / "admin-i18n.js")
     shutil.copy2(ROOT / "selfhost" / "editor.css", public / "post-admin" / "editor.css")
     shutil.copy2(ROOT / "selfhost" / "index.php", public / "admin" / "index.php")
     (private / "templates").mkdir(parents=True)

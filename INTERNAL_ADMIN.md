@@ -2,6 +2,8 @@
 
 This is an STF Revenue PHP application. Staff log in at `/post-admin/`; no hosted CMS or third-party sign-in is involved. It stores stories and events in a private SQLite database, generates the public archive/detail pages, and offers a private preview for drafts. The admin has separate News and Events management views. The public `updates.html` page brings every post together with All, News and Events filters, search, sort controls and 12-post pages.
 
+The Post Admin interface has **English, Bahasa Malaysia and Simplified Chinese** controls on the login screen and every signed-in screen. The selected interface language is remembered in that browser. Switching it does not reload the editor or change a post's title, article text, categories or saved content. Staff may write posts in their chosen language, but the interface switch does not automatically translate a post into three public editions. Account notification emails remain in English.
+
 ## Hosting requirements
 
 - A PHP 8.1+ server with `pdo_sqlite`, `sodium`, `gd`, and `fileinfo` enabled.
