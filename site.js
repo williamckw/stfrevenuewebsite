@@ -1,28 +1,36 @@
 const pageKey = document.body.dataset.page || 'home';
 const navPrefix = /\/(?:news|events)\/[^/]+\.html$/.test(window.location.pathname) || /^\/(?:post-admin|admin)\//.test(window.location.pathname) ? '../' : '';
+const pageLanguage = document.documentElement.lang;
+const siteWords = {
+  en: ['Home', 'About Us', 'News & Events', 'Why Malaysia', 'FAQs', 'Open menu', 'Close menu', 'Previous', 'Next', 'posts', 'news posts', 'events', 'No matching posts', 'Showing'],
+  ms: ['Laman Utama', 'Tentang Kami', 'Berita & Acara', 'Mengapa Malaysia', 'Soalan Lazim', 'Buka menu', 'Tutup menu', 'Sebelumnya', 'Seterusnya', 'siaran', 'berita', 'acara', 'Tiada siaran yang sepadan', 'Menunjukkan'],
+  'zh-Hans': ['首页', '关于我们', '新闻与活动', '为什么选择马来西亚', '常见问题', '打开菜单', '关闭菜单', '上一页', '下一页', '篇内容', '篇新闻', '场活动', '没有符合条件的内容', '显示']
+}[pageLanguage] || ['Home', 'About Us', 'News & Events', 'Why Malaysia', 'FAQs', 'Open menu', 'Close menu', 'Previous', 'Next', 'posts', 'news posts', 'events', 'No matching posts', 'Showing'];
 const siteNav = document.querySelector('.nav');
 if (siteNav) {
+  const mobileLanguageLinks = siteNav.querySelector('.mobile-language-links');
   const active = key => pageKey === key ? ' class="active" aria-current="page"' : '';
   siteNav.innerHTML = `
-    <a href="${navPrefix}index.html"${active('home')}>Home</a>
-    <a href="${navPrefix}about.html"${active('about')}>About Us</a>
+    <a href="${navPrefix}index.html"${active('home')}>${siteWords[0]}</a>
+    <a href="${navPrefix}about.html"${active('about')}>${siteWords[1]}</a>
     <a href="${navPrefix}mm2h.html"${active('mm2h')}>MM2H</a>
     <a href="${navPrefix}pvip.html"${active('pvip')}>PVIP</a>
-    <a href="${navPrefix}updates.html"${active('updates')}>News &amp; Events</a>
-    <a href="${navPrefix}why-malaysia.html"${active('why')}>Why Malaysia</a>
-    <a href="${navPrefix}faq.html"${active('faq')}>FAQs</a>`;
+    <a href="${navPrefix}updates.html"${active('updates')}>${siteWords[2]}</a>
+    <a href="${navPrefix}why-malaysia.html"${active('why')}>${siteWords[3]}</a>
+    <a href="${navPrefix}faq.html"${active('faq')}>${siteWords[4]}</a>`;
+  if (mobileLanguageLinks) siteNav.append(mobileLanguageLinks);
   const siteMenuButton = document.querySelector('.menu-toggle');
   const desktopMenu = window.matchMedia('(min-width: 1251px)');
   const closeMenu = () => {
     siteNav.classList.remove('open');
     siteMenuButton.setAttribute('aria-expanded', 'false');
-    siteMenuButton.setAttribute('aria-label', 'Open menu');
+    siteMenuButton.setAttribute('aria-label', siteWords[5]);
   };
   siteMenuButton.addEventListener('click', () => {
     const open = siteMenuButton.getAttribute('aria-expanded') !== 'true';
     siteNav.classList.toggle('open', open);
     siteMenuButton.setAttribute('aria-expanded', String(open));
-    siteMenuButton.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+    siteMenuButton.setAttribute('aria-label', open ? siteWords[6] : siteWords[5]);
   });
   siteNav.querySelectorAll('a').forEach(link => link.addEventListener('click', closeMenu));
   desktopMenu.addEventListener('change', closeMenu);
@@ -58,7 +66,7 @@ if (contentTabs) {
   const pagination = document.querySelector('#archive-pagination');
   const search = document.querySelector('#post-search');
   const sort = document.querySelector('#post-sort');
-  const collator = new Intl.Collator(undefined, { sensitivity: 'base' });
+  const collator = new Intl.Collator(pageLanguage || undefined, { sensitivity: 'base' });
   const pageSize = 12;
   let currentPage = 1;
   let filter = 'all';
@@ -119,16 +127,16 @@ if (contentTabs) {
     matches.slice(start, start + pageSize).forEach(card => { card.hidden = false; });
     if (status) {
       status.textContent = matches.length
-        ? `Showing ${start + 1}–${Math.min(start + pageSize, matches.length)} of ${matches.length} ${filter === 'all' ? 'posts' : filter === 'news' ? 'news posts' : 'events'}`
-        : 'No matching posts';
+        ? `${siteWords[13]} ${start + 1}–${Math.min(start + pageSize, matches.length)} / ${matches.length} ${filter === 'all' ? siteWords[9] : filter === 'news' ? siteWords[10] : siteWords[11]}`
+        : siteWords[12];
     }
     empty.hidden = matches.length > 0;
     pagination.hidden = pages < 2;
     pagination.replaceChildren();
     if (pages > 1) {
-      pageButton('Previous', currentPage - 1, false, currentPage === 1);
+      pageButton(siteWords[7], currentPage - 1, false, currentPage === 1);
       for (let page = 1; page <= pages; page++) pageButton(String(page), page, page === currentPage);
-      pageButton('Next', currentPage + 1, false, currentPage === pages);
+      pageButton(siteWords[8], currentPage + 1, false, currentPage === pages);
     }
     if (updateUrl) writeUrl();
   };

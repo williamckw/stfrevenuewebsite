@@ -1,5 +1,11 @@
 addEventListener('scroll', () => document.querySelector('.header').classList.toggle('scrolled', scrollY > 30), { passive: true });
 document.querySelector('#year').textContent = new Date().getFullYear();
+const subpageLanguage = document.documentElement.lang;
+const subpageWords = {
+  en: { enlarged: 'Enlarged image', close: 'Close enlarged image', closed: 'Closed' },
+  ms: { enlarged: 'Imej dibesarkan', close: 'Tutup imej', closed: 'Ditutup' },
+  'zh-Hans': { enlarged: '放大的图片', close: '关闭图片', closed: '已关闭' }
+}[subpageLanguage] || { enlarged: 'Enlarged image', close: 'Close enlarged image', closed: 'Closed' };
 
 const contactForm = document.querySelector('[data-mailto]');
 if (contactForm) {
@@ -18,8 +24,8 @@ if (contactForm) {
 if (document.querySelector('.post-image-trigger')) {
   const lightbox = document.createElement('dialog');
   lightbox.className = 'post-lightbox';
-  lightbox.setAttribute('aria-label', 'Enlarged image');
-  lightbox.innerHTML = '<button type="button" aria-label="Close enlarged image">Close ✕</button><img alt=""><p></p>';
+  lightbox.setAttribute('aria-label', subpageWords.enlarged);
+  lightbox.innerHTML = `<button type="button" aria-label="${subpageWords.close}">${subpageWords.close} ✕</button><img alt=""><p></p>`;
   document.body.append(lightbox);
   const image = lightbox.querySelector('img');
   const caption = lightbox.querySelector('p');
@@ -41,6 +47,6 @@ document.querySelectorAll('[data-button-expires]').forEach(button => {
   closed.className = `${button.className} post-button-expired`;
   closed.setAttribute('aria-disabled', 'true');
   closed.innerHTML = button.innerHTML;
-  closed.append(' · Closed');
+  closed.append(' · ' + subpageWords.closed);
   button.replaceWith(closed);
 });

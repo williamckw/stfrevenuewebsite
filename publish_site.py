@@ -31,7 +31,7 @@ def main():
     DIST.mkdir()
     for name in PUBLIC_PAGES:
         shutil.copy2(ROOT / name, DIST / name)
-    for name in ("styles.css", "subpages.css", "site.js", "script.js", "subpages.js", "faq-search.js", "robots.txt", "sitemap.xml", ".nojekyll"):
+    for name in ("styles.css", "subpages.css", "language.css", "site.js", "script.js", "subpages.js", "faq-search.js", "robots.txt", "sitemap.xml", ".nojekyll"):
         path = ROOT / name
         if path.exists():
             shutil.copy2(path, DIST / name)
@@ -39,6 +39,8 @@ def main():
         path = ROOT / name
         if path.exists():
             shutil.copytree(path, DIST / name, ignore=shutil.ignore_patterns(".DS_Store", ".gitkeep"))
+    if (ROOT / "translations.json").exists():
+        subprocess.run([sys.executable, str(ROOT / "localize_site.py")], check=True)
     print(f"Built {len(list(DIST.rglob('*.html')))} public pages in {DIST}")
 
 

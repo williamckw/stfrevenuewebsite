@@ -25,6 +25,7 @@ class Page(HTMLParser):
         self.links = []
         self.images = []
         self.meta = {}
+        self.alternates = {}
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
@@ -38,6 +39,8 @@ class Page(HTMLParser):
             self.in_schema = True
         elif tag == "link" and attrs.get("rel") == "canonical":
             self.canonical.append(attrs.get("href", ""))
+        elif tag == "link" and attrs.get("rel") == "alternate" and attrs.get("hreflang"):
+            self.alternates[attrs["hreflang"]] = attrs.get("href", "")
         elif tag == "meta" and attrs.get("name") == "description":
             self.description.append(attrs.get("content", ""))
             self.meta["description"] = attrs.get("content", "")
@@ -69,6 +72,13 @@ def main():
     canonical_urls = set()
     if not pages:
         errors.append("No public HTML pages were built")
+    originals = [path for path in pages if path.relative_to(ROOT).parts[0] not in {"ms", "zh"}]
+    if len(pages) != len(originals) * 3:
+        errors.append("Expected matching English, Malay and Chinese editions of every page")
+    for original in originals:
+        for folder in ("ms", "zh"):
+            if not (ROOT / folder / original.relative_to(ROOT)).exists():
+                errors.append(f"Missing {folder} edition of {original.relative_to(ROOT)}")
     for path in pages:
         page = Page()
         page.feed(path.read_text())
@@ -76,6 +86,11 @@ def main():
         prefix = str(relative)
         if not page.lang:
             errors.append(f"{prefix}: missing page language")
+        expected_lang = {"ms": "ms", "zh": "zh-Hans"}.get(relative.parts[0], "en")
+        if page.lang != expected_lang:
+            errors.append(f"{prefix}: unexpected page language {page.lang}")
+        if set(page.alternates) != {"en", "ms", "zh-Hans", "x-default"}:
+            errors.append(f"{prefix}: incomplete language alternates")
         if page.h1 != 1:
             errors.append(f"{prefix}: expected one H1, found {page.h1}")
         if not page.title.strip() or len(page.description) != 1 or not page.description[0].strip():

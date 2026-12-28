@@ -207,10 +207,11 @@ def card(item, depth=0):
     prefix = "../" * depth
     label = "EVENT" if item["kind"] == "events" else h(category_label(item))
     action = "View event" if item["kind"] == "events" else "Read story"
+    language = item.get("language", "en")
     return (f'<a class="archive-card cms-card" data-content-type="{item["kind"]}" data-date="{h(item["published_at"])}" href="{prefix}{h(item["url"])}">'
             f'<img src="{h(local_image(item.get("cover_card") or item.get("cover"), depth))}" alt="{h(item.get("cover_alt"))}" loading="lazy">'
-            f'<div><span>{label}</span><h3>{h(item["title"])}</h3>'
-            f'<p>{h(item["summary"])}</p><small>{pretty_day(item["published_at"])}</small><b>{action} ↗</b></div></a>')
+            f'<div><span>{label}</span><h3 lang="{language}">{h(item["title"])}</h3>'
+            f'<p lang="{language}">{h(item["summary"])}</p><small>{pretty_day(item["published_at"])}</small><b>{action} ↗</b></div></a>')
 
 
 def metadata(item):
@@ -293,7 +294,7 @@ def detail(item, related):
         actions += f'<a class="btn solid" href="{h(registration)}"{link_attrs(registration)}>Event registration ↗</a>'
     if source:
         actions += f'<a class="post-source" href="{h(source)}"{link_attrs(source)}>View original announcement ↗</a>'
-    actions_html = f'<div class="post-actions">{actions}</div>' if actions else ""
+    actions_html = f'<div class="post-actions" lang="en">{actions}</div>' if actions else ""
     cover_image = image_button(item.get("cover"), item.get("cover_alt"), priority=True)
     if layout == "poster":
         cover_image += '<figcaption>Tap or click the poster to enlarge</figcaption>'
@@ -301,10 +302,10 @@ def detail(item, related):
     related_html = ''.join(card(other, 1) for other in related[:2])
     content = f'''<main id="main" class="post-main"><section class="post-hero"><div class="post-hero-wrap">
 <a class="post-back" href="../updates.html?type={kind}">← News &amp; Events</a><div class="post-header-meta"><p class="post-kicker">{h(category.upper())}</p><span>Published {pretty_day(item["published_at"])}</span></div>
-<h1>{h(item["title"])}</h1><p class="post-deck">{h(item["summary"])}</p></div></section>
+<h1 lang="{language}">{h(item["title"])}</h1><p class="post-deck" lang="{language}">{h(item["summary"])}</p></div></section>
 {feature}{event_info}
 <div class="post-reading"><div class="post-reading-label"><span>{'EVENT OVERVIEW' if kind == 'events' else 'THE STORY'}</span><span>STF REVENUE</span></div>
-<article class="post-content">{render_blocks(item)}{actions_html}</article></div>
+<article class="post-content" lang="{language}">{render_blocks(item)}{actions_html}</article></div>
 <section class="inner-section tinted post-related"><div class="inner-wrap"><p class="eyebrow red">KEEP EXPLORING <span></span></p><h2>More from STF Revenue</h2>
 <div class="archive-grid">{related_html}</div><a class="inner-link" href="../updates.html">All news &amp; events <span>→</span></a></div></section></main>'''
     return template[:hero_start] + content + template[hero_end:]

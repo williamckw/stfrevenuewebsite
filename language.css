@@ -1,0 +1,22 @@
+/* Shared language controls and modest type adjustments for translated copy. */
+.language-picker .language-menu{min-width:235px;padding:9px;background:#fffdfb;border:1px solid #eadbd6;border-radius:14px;box-shadow:0 15px 35px #32131b24}
+.language-picker .language-menu>a{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 11px;border-radius:8px;color:#34282a;font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap}
+.language-picker .language-menu>a:hover,.language-picker .language-menu>a:focus-visible{background:#f8eeea;color:#8f1024}
+.language-picker .language-menu>a[aria-current=page]{color:#8f1024;background:#fbf3ef}
+.language-picker .language-menu small{font-size:11px;font-weight:400;color:#806c6e}
+.mobile-language-links{display:none}
+html[lang="zh-Hans"] body{font-family:"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif}
+html[lang="zh-Hans"] h1,html[lang="zh-Hans"] h2,html[lang="zh-Hans"] h3,html[lang="zh-Hans"] .serif{font-family:"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif!important;font-weight:600;letter-spacing:-.018em;line-height:1.25}
+html[lang="zh-Hans"] .hero-content h1,html[lang="zh-Hans"] .hero-content h2{font-size:clamp(42px,4.8vw,70px);line-height:1.2}
+html[lang="zh-Hans"] .inner-hero h1{line-height:1.22}
+html[lang="ms"] .hero-content h1,html[lang="ms"] .hero-content h2{font-size:clamp(42px,5vw,70px);line-height:1.12}
+html[lang="zh-Hans"] .eyebrow{letter-spacing:.08em}
+@media(max-width:540px){
+  .mobile-language-links{display:flex;gap:6px;flex-wrap:wrap;padding:14px 0 6px;border-top:1px solid #eadbd6}
+  .mobile-language-links a{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;min-width:75px;min-height:43px;padding:6px 9px!important;border:1px solid #e9ded9!important;border-radius:8px;color:#34282a;font-size:12px!important;line-height:1.2;text-align:center;white-space:normal}
+  .mobile-language-links a[aria-current=page]{border-color:#8f1024!important;color:#8f1024;background:#fbf3ef}
+  .mobile-language-links small{font-size:9px}
+  html[lang="zh-Hans"] .hero-content h1,html[lang="zh-Hans"] .hero-content h2{font-size:clamp(37px,9vw,49px)}
+  html[lang="ms"] .hero-content h1,html[lang="ms"] .hero-content h2{font-size:clamp(39px,9vw,51px)}
+  html[lang="zh-Hans"] .hero-content,html[lang="ms"] .hero-content{width:min(100% - 44px,1220px)}
+}

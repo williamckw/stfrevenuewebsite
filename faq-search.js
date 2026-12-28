@@ -5,6 +5,12 @@
   const empty = document.querySelector('#faq-search-empty');
   const topics = [...document.querySelectorAll('.faq-topic')];
   if (!input || !clear || !status || !empty || !topics.length) return;
+  const lang = document.documentElement.lang;
+  const messages = {
+    en: { match: (n, q) => `${n} matching question${n === 1 ? '' : 's'} for “${q}”`, all: n => `Browse all ${n} questions by topic, or search above.` },
+    ms: { match: (n, q) => `${n} soalan sepadan untuk “${q}”`, all: n => `Lihat semua ${n} soalan mengikut topik atau cari di atas.` },
+    'zh-Hans': { match: (n, q) => `“${q}”有 ${n} 个相关问题`, all: n => `按主题浏览全部 ${n} 个问题，或在上方搜索。` }
+  }[lang] || { match: (n, q) => `${n} matching questions for “${q}”`, all: n => `Browse all ${n} questions by topic, or search above.` };
 
   const questions = topics.flatMap(topic =>
     [...topic.querySelectorAll('.faq-list details')].map(item => ({
@@ -33,8 +39,8 @@
     empty.hidden = !words.length || matches > 0;
     clear.disabled = !words.length;
     status.textContent = words.length
-      ? `${matches} matching question${matches === 1 ? '' : 's'} for “${input.value.trim()}”`
-      : `Browse all ${questions.length} questions by topic, or search above.`;
+      ? messages.match(matches, input.value.trim())
+      : messages.all(questions.length);
   }
 
   input.addEventListener('input', filterQuestions);
