@@ -136,12 +136,22 @@ for key, (title, headline, deck, image, body) in PAGES.items():
     nav = '<a href="index.html">Home</a><a href="about.html">About Us</a><a href="mm2h.html">MM2H</a><a href="pvip.html">PVIP</a><a href="updates.html">News &amp; Events</a><a href="why-malaysia.html">Why Malaysia</a><a href="faq.html">FAQs</a>'
     language_picker = '<details class="language-picker"><summary aria-label="Select language"><svg class="icon language-globe" viewBox="0 0 24 24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2c-6 5-6 15 0 20m0-20c6 5 6 15 0 20"/></svg><span>EN</span><svg class="icon nav-chevron" viewBox="0 0 24 24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="m6 9 6 6 6-6"/></svg></summary><div class="language-menu"><span aria-current="true">English <small>Current</small></span><span class="language-option" aria-disabled="true" lang="zh-Hans">简体中文 <small>Coming soon</small></span><span class="language-option" aria-disabled="true" lang="ms">Bahasa Malaysia <small>Coming soon</small></span></div></details>'
     contact_href = '#contact-form' if key == 'contact' else 'contact.html'
+    mobile_image = {
+        "assets/kl-hero-reference.webp": "assets/kl-hero-mobile.webp",
+        "assets/office.webp": "assets/office-hero-mobile.webp",
+    }.get(image, "")
+    hero_style = f"--hero-image:url('{image}')"
+    hero_class = "inner-hero has-mobile-hero" if mobile_image else "inner-hero"
+    if mobile_image:
+        hero_style += f";--hero-image-mobile:url('{mobile_image}')"
+    hero_preload = (f'<link rel="preload" as="image" href="{mobile_image}" media="(max-width: 540px)" fetchpriority="high">'
+                    f'<link rel="preload" as="image" href="{image}" media="(min-width: 541px)" fetchpriority="high">') if mobile_image else f'<link rel="preload" as="image" href="{image}" fetchpriority="high">'
     html = f'''<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <!-- SEO_START -->
 {seo_block(key)}
 <!-- SEO_END -->
-<link rel="preload" as="image" href="{image}" fetchpriority="high">
+{hero_preload}
 <!-- TRACKING_START -->
 {tracking_head()}
 <!-- TRACKING_END -->
@@ -149,7 +159,7 @@ for key, (title, headline, deck, image, body) in PAGES.items():
 <link rel="preload" href="assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css?v=perf-2"><link rel="stylesheet" href="subpages.css?v=chrome-10"></head>
 <body data-page="{key}">{tracking_body()}<a class="skip-link" href="#main">Skip to content</a><header class="header" id="top"><a class="brand" href="index.html" aria-label="STF Revenue home"><img class="brand-logo" src="{LOGO}" alt="STF Revenue (MM2H) Sdn Bhd"></a><nav class="nav" id="main-nav" aria-label="Main navigation">{nav}</nav>{language_picker}<a class="contact-button" href="contact.html">Contact Us</a><button class="menu-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="main-nav"><span></span><span></span><span></span></button></header>
-<main id="main"><section class="inner-hero" style="--hero-image:url('{image}')"><div class="inner-hero-copy"><p class="eyebrow">STF REVENUE <span></span></p><h1>{headline}</h1><p>{deck}</p><a class="btn solid" href="{contact_href}">Book a consultation <span>→</span></a></div></section>{body}<section class="inner-cta"><img class="inner-cta-flower" src="assets/hibiscus-photo.webp" alt="" aria-hidden="true" loading="lazy" decoding="async"><div><p class="eyebrow">YOUR MALAYSIA JOURNEY <span></span></p><h2>Let’s move forward, together.</h2><p>Speak with STF Revenue about the path that fits your plans.</p></div><a class="btn light" href="{contact_href}">Contact our team <span>→</span></a></section></main>
+<main id="main"><section class="{hero_class}" style="{hero_style}"><div class="inner-hero-copy"><p class="eyebrow">STF REVENUE <span></span></p><h1>{headline}</h1><p>{deck}</p><a class="btn solid" href="{contact_href}">Book a consultation <span>→</span></a></div></section>{body}<section class="inner-cta"><img class="inner-cta-flower" src="assets/hibiscus-photo.webp" alt="" aria-hidden="true" loading="lazy" decoding="async"><div><p class="eyebrow">YOUR MALAYSIA JOURNEY <span></span></p><h2>Let’s move forward, together.</h2><p>Speak with STF Revenue about the path that fits your plans.</p></div><a class="btn light" href="{contact_href}">Contact our team <span>→</span></a></section></main>
 {FOOTER}<script src="site.js?v=nav-2"></script><script src="subpages.js?v=nav-2"></script></body></html>'''
     (ROOT / {"why": "why-malaysia"}.get(key, key)).with_suffix(".html").write_text(html)
 

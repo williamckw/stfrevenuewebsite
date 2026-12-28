@@ -116,12 +116,13 @@ def markdown(text):
     return "\n".join(blocks)
 
 
-def image_button(path, alt, depth=1):
+def image_button(path, alt, depth=1, priority=False):
     src = h(local_image(path, depth))
     label = h(alt or "Enlarge image")
+    loading = 'fetchpriority="high"' if priority else 'loading="lazy"'
     return (f'<button class="post-image-trigger" type="button" data-lightbox-src="{src}" '
             f'data-lightbox-alt="{label}" aria-label="Enlarge image: {label}">'
-            f'<img src="{src}" alt="{label}" loading="lazy" decoding="async"></button>')
+            f'<img src="{src}" alt="{label}" {loading} decoding="async"></button>')
 
 
 def render_blocks(item):
@@ -211,13 +212,16 @@ def metadata(item):
     title = f'{item["title"]} | STF Revenue'
     description = item["summary"]
     url = BASE + item["url"]
+    canonical_url = BASE + item.get("canonical_path", item["url"])
+    language = item.get("language", "en")
+    locale = {"en": "en_MY", "ms": "ms_MY", "zh-Hans": "zh_CN"}.get(language, "en_MY")
     image = BASE + local_image(item.get("cover"))
     is_event = item["kind"] == "events" and bool(item.get("start_date"))
     organization = {"@type": "Organization", "name": "STF Revenue (MM2H) Sdn Bhd", "url": BASE}
     schema = {"@context": "https://schema.org", "@type": "Event" if is_event else "Article",
               "name" if is_event else "headline": item["title"],
-              "description": description, "url": url, "image": image,
-              "mainEntityOfPage": url}
+              "description": description, "url": canonical_url, "image": image,
+              "mainEntityOfPage": canonical_url, "inLanguage": language}
     if not is_event:
         schema.update(datePublished=item["published_at"], dateModified=item.get("updated_at") or item["published_at"],
                       author=organization, publisher=organization)
@@ -239,17 +243,21 @@ def metadata(item):
     ]}
     data = json.dumps([schema, breadcrumb], ensure_ascii=False).replace("<", "\\u003c")
     return f'''<title>{h(title)}</title><meta name="description" content="{h(description)}">
-<meta name="robots" content="index,follow,max-image-preview:large"><link rel="canonical" href="{h(url)}">
+<meta name="robots" content="index,follow,max-image-preview:large"><link rel="canonical" href="{h(canonical_url)}">
 <link rel="icon" type="image/webp" href="assets/favicon-32.webp" sizes="32x32">
-<meta property="og:type" content="article"><meta property="og:site_name" content="STF Revenue">
+<meta property="og:type" content="article"><meta property="og:site_name" content="STF Revenue"><meta property="og:locale" content="{locale}">
 <meta property="og:title" content="{h(title)}"><meta property="og:description" content="{h(description)}">
-<meta property="og:url" content="{h(url)}"><meta property="og:image" content="{h(image)}"><meta property="og:image:alt" content="{h(item.get('cover_alt') or item['title'])}">
+<meta property="og:url" content="{h(canonical_url)}"><meta property="og:image" content="{h(image)}"><meta property="og:image:alt" content="{h(item.get('cover_alt') or item['title'])}">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{h(title)}"><meta name="twitter:description" content="{h(description)}"><meta name="twitter:image" content="{h(image)}"><script type="application/ld+json">{data}</script>'''
 
 
 def detail(item, related):
     kind = item["kind"]
     template = (ROOT / ("news.html" if kind == "news" else "events.html")).read_text()
+    language = item.get("language", "en")
+    if language not in {"en", "ms", "zh-Hans"}:
+        language = "en"
+    template = template.replace('<html lang="en">', f'<html lang="{language}">', 1)
     start = template.index("<!-- SEO_START -->") + len("<!-- SEO_START -->")
     end = template.index("<!-- SEO_END -->", start)
     template = template[:start] + "\n" + metadata(item) + "\n" + template[end:]
@@ -281,7 +289,7 @@ def detail(item, related):
     if source:
         actions += f'<a class="post-source" href="{h(source)}" rel="noopener noreferrer">View original announcement ↗</a>'
     actions_html = f'<div class="post-actions">{actions}</div>' if actions else ""
-    cover_image = image_button(item.get("cover"), item.get("cover_alt"))
+    cover_image = image_button(item.get("cover"), item.get("cover_alt"), priority=True)
     if layout == "poster":
         cover_image += '<figcaption>Tap or click the poster to enlarge</figcaption>'
     feature = f'<div class="post-feature post-feature--{layout}"><figure class="post-cover">{cover_image}</figure></div>' if item.get("show_cover", True) else ""
@@ -315,6 +323,8 @@ def build():
     tree = ET.parse(ROOT / "sitemap.xml")
     ns = "http://www.sitemaps.org/schemas/sitemap/0.9"
     for item in latest:
+        if item.get("canonical_path"):
+            continue
         ET.SubElement(ET.SubElement(tree.getroot(), f'{{{ns}}}url'), f'{{{ns}}}loc').text = BASE + item["url"]
     tree.write(ROOT / "sitemap.xml", encoding="utf-8", xml_declaration=True)
 

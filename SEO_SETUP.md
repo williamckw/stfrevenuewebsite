@@ -4,7 +4,7 @@
 
 The generated public pages have individual titles and descriptions, canonical URLs, social sharing metadata, crawlable links, a sitemap, robots.txt, and JSON-LD describing the company, pages, services, and published articles or events. The templates use responsive WebP images, image dimensions, lazy loading below the first screen, and preloaded hero imagery. This is the technical foundation; search position and PageSpeed scores depend on the deployed site, content quality, competition, hosting, and actual user measurements.
 
-The planned canonical domain is `https://stfrevenue.com.my/`. The GitHub Pages address is a preview. Before replacing the current website, preserve or redirect its existing URLs and migrate any historical articles that must remain accessible. See `LAUNCH_NOTES.md`.
+The published redesign currently lives at `https://williamckw.github.io/stfrevenuewebsite/`, so its canonical URLs, sitemap and robots.txt use that address. `https://stfrevenue.com.my/` still serves the older site. When the redesign moves to the company domain, build it with `STF_PUBLIC_BASE_URL=https://stfrevenue.com.my/` and update the GitHub Pages deployment environment or final hosting accordingly. Preserve or redirect existing company-domain URLs before the switch. See `LAUNCH_NOTES.md`.
 
 ## Add Google IDs later
 
@@ -21,7 +21,7 @@ Edit `site_settings.json` in the source project:
 
 Use your actual IDs. For GA4, use the `G-` measurement ID from the correct web data stream. The Ads ID is optional. If you manage both through Google Tag Manager, fill only `google_tag_manager_id` with your `GTM-` container ID and configure GA4 and Ads inside that container. When a GTM ID is present, the build inserts GTM only, to avoid loading a direct Google tag as well. Blank IDs load no Google tracking script. `google_site_verification` accepts the content value of Search Console’s HTML meta tag.
 
-Rebuild the public preview with `python3 publish_site.py`. For PHP hosting, run `python3 prepare_selfhost.py` to create a fresh deployment bundle. Do not replace an initialized `private/` database or encryption key on a live installation; deploy the new public files and application/template files while preserving live private data. Check `INTERNAL_ADMIN.md` for the admin deployment process.
+Rebuild the public preview with `python3 publish_site.py`. For PHP hosting, run `python3 prepare_selfhost.py` to create a fresh deployment bundle; set `STF_PUBLIC_BASE_URL` to the final public address for that build. Do not replace an initialized `private/` database or encryption key on a live installation; deploy the new public files and application/template files while preserving live private data. Check `INTERNAL_ADMIN.md` for the admin deployment process.
 
 After publishing on the final domain, verify the site in Search Console, submit `https://stfrevenue.com.my/sitemap.xml`, inspect key URLs, and check GA4 Realtime and Google Tag Assistant. Configure and test specific Ads conversions separately; an Ads ID alone does not define a lead conversion. Add the appropriate privacy and consent information for the final tracking setup.
 

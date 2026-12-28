@@ -21,6 +21,9 @@ def main():
     subprocess.run([sys.executable, str(ROOT / "build_pages.py")], check=True)
     subprocess.run([sys.executable, str(ROOT / "build_service_pages.py")], check=True)
     subprocess.run([sys.executable, str(ROOT / "build_content.py")], check=True)
+    # Editorial pages are generated last, so reserve image space after that build.
+    from seo_site import add_image_dimensions
+    add_image_dimensions()
     if DIST.exists():
         shutil.rmtree(DIST)
     DIST.mkdir()

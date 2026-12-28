@@ -247,7 +247,16 @@ def build(key, data):
     path = PAGES[key][0]
     label, headline, deck = data["hero"]
     image = data["image"]
-    hero = (f'<section class="inner-hero" style="--hero-image:url(\'assets/{image}\')">'
+    mobile_image = {
+        "office.webp": "office-hero-mobile.webp",
+        "mockup-neighborhood-life.webp": "mockup-neighborhood-life-hero-mobile.webp",
+        "mockup-property-hero.webp": "mockup-property-hero-mobile.webp",
+        "mockup-business-connections.webp": "mockup-business-connections-hero-mobile.webp",
+        "mockup-arrival-family-pet.webp": "mockup-arrival-family-pet-hero-mobile.webp",
+        "office-home.webp": "office-home-hero-mobile.webp",
+        "mockup-car-street.webp": "mockup-car-street-hero-mobile.webp",
+    }[image]
+    hero = (f'<section class="inner-hero has-mobile-hero" style="--hero-image:url(\'assets/{image}\');--hero-image-mobile:url(\'assets/{mobile_image}\')">'
             f'<div class="inner-hero-copy"><p class="eyebrow">{label} <span></span></p>'
             f'<h1>{headline}</h1><p>{deck}</p>'
             '<a class="btn solid" href="contact.html">Book a consultation <span>→</span></a></div></section>')
@@ -258,7 +267,8 @@ def build(key, data):
     head = (f'<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'
             f'<meta name="viewport" content="width=device-width,initial-scale=1">\n'
             f'<!-- SEO_START -->\n{seo_block(key)}\n<!-- SEO_END -->\n'
-            f'<link rel="preload" as="image" href="assets/{image}" fetchpriority="high">\n'
+            f'<link rel="preload" as="image" href="assets/{mobile_image}" media="(max-width: 540px)" fetchpriority="high">\n'
+            f'<link rel="preload" as="image" href="assets/{image}" media="(min-width: 541px)" fetchpriority="high">\n'
             f'<!-- TRACKING_START -->\n{tracking_head()}\n<!-- TRACKING_END -->\n'
             '<link rel="preload" href="assets/fonts/cormorant-latin.woff2" as="font" type="font/woff2" crossorigin>'
             '<link rel="preload" href="assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>'

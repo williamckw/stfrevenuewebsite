@@ -2,12 +2,19 @@
 
 from html import escape
 import json
+import os
 from pathlib import Path
 import re
+import struct
+from urllib.parse import urlsplit
 from xml.etree.ElementTree import Element, SubElement, tostring
 
 ROOT = Path(__file__).parent
-BASE = "https://stfrevenue.com.my/"
+# Canonical URLs must resolve to the version that is actually published.
+# Set STF_PUBLIC_BASE_URL when the redesign moves to the company domain.
+BASE = os.environ.get("STF_PUBLIC_BASE_URL", "https://williamckw.github.io/stfrevenuewebsite/").rstrip("/") + "/"
+if urlsplit(BASE).scheme != "https" or not urlsplit(BASE).netloc:
+    raise ValueError("STF_PUBLIC_BASE_URL must be an HTTPS website URL")
 LOGO = BASE + "assets/stf-logo.webp"
 SETTINGS = json.loads((ROOT / "site_settings.json").read_text())
 GOOGLE_TAG_ID = SETTINGS.get("ga4_measurement_id", "").strip()
@@ -74,19 +81,6 @@ PAGES = {
             "Compare new, used and imported car routes in Malaysia, including transfer, insurance, road tax and driving-licence checks.",
             "mockup-car-street.webp", "Car on a Malaysian street"),
 }
-
-IMAGE_SIZES = {
-    "business.webp": (1122, 1402), "consultation.webp": (1122, 1402),
-    "hibiscus-photo.webp": (900, 822), "kl-hero-mobile.webp": (941, 1672),
-    "kl-hero-reference.webp": (1672, 941), "malaysia-family-mobile.webp": (941, 1672),
-    "malaysia-family.webp": (1122, 1402), "office.webp": (1672, 941),
-    "property-mobile.webp": (941, 1672), "property.webp": (1122, 1402),
-    "residency-consultation.webp": (1122, 1402),
-    "property-card.webp": (760, 950), "malaysia-family-card.webp": (760, 950),
-    "office-home.webp": (1300, 732),
-    "stf-logo.webp": (300, 134),
-}
-
 
 def seo_block(key):
     path, title, description, image, image_alt = PAGES[key]
@@ -190,23 +184,73 @@ def refresh_home():
     page.write_text(source)
 
 
+def refresh_editorial_urls():
+    # These six pages keep hand-edited copy and metadata; only their published
+    # search URLs need to follow the deployment destination.
+    for name in ("about", "contact", "pvip", "mm2h", "why-malaysia", "faq"):
+        page = ROOT / f"{name}.html"
+        head, rest = page.read_text().split("</head>", 1)
+        for origin in ("https://stfrevenue.com.my/", "https://williamckw.github.io/stfrevenuewebsite/"):
+            head = head.replace(origin, BASE)
+        page.write_text(head + "</head>" + rest)
+
+
 def add_image_dimensions():
+    def image_size(path):
+        data = path.read_bytes()
+        if data.startswith(b"\x89PNG\r\n\x1a\n") and len(data) >= 24:
+            return struct.unpack(">II", data[16:24])
+        if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+            kind = data[12:16]
+            if kind == b"VP8X" and len(data) >= 30:
+                return (int.from_bytes(data[24:27], "little") + 1,
+                        int.from_bytes(data[27:30], "little") + 1)
+            if kind == b"VP8 " and len(data) >= 30:
+                return (int.from_bytes(data[26:28], "little") & 0x3fff,
+                        int.from_bytes(data[28:30], "little") & 0x3fff)
+            if kind == b"VP8L" and len(data) >= 25:
+                bits = int.from_bytes(data[21:25], "little")
+                return ((bits & 0x3fff) + 1, ((bits >> 14) & 0x3fff) + 1)
+        if data[:2] == b"\xff\xd8":
+            offset = 2
+            while offset + 4 < len(data):
+                if data[offset] != 0xff:
+                    break
+                marker = data[offset + 1]
+                offset += 2
+                if marker in (0xd8, 0xd9, 0x01) or 0xd0 <= marker <= 0xd7:
+                    continue
+                length = int.from_bytes(data[offset:offset + 2], "big")
+                if marker in (0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf):
+                    return (int.from_bytes(data[offset + 5:offset + 7], "big"),
+                            int.from_bytes(data[offset + 3:offset + 5], "big"))
+                offset += length
+        return None
+
+    sizes = {}
+
     def update_tag(match):
         tag = match.group(0)
+        if re.search(r'\bwidth="\d+"', tag) and re.search(r'\bheight="\d+"', tag):
+            return tag
         source = re.search(r'\bsrc="([^"]+)"', tag)
         if not source:
             return tag
         url = source.group(1)
-        if url.startswith("assets/"):
-            dims = IMAGE_SIZES.get(url.removeprefix("assets/"))
-        else:
-            dims = None
+        if urlsplit(url).scheme or url.startswith(("//", "/")):
+            return tag
+        path = (page.parent / urlsplit(url).path).resolve()
+        if not path.is_relative_to(ROOT) or not path.is_file():
+            return tag
+        if path not in sizes:
+            sizes[path] = image_size(path)
+        dims = sizes[path]
         if dims is None:
             return tag
         tag = re.sub(r'\s(?:width|height)="\d+"', '', tag)
         return tag[:-1] + f' width="{dims[0]}" height="{dims[1]}">'
 
-    for page in ROOT.glob("*.html"):
+    for page in list(ROOT.glob("*.html")) + list((ROOT / "news").glob("*.html")) + list((ROOT / "events").glob("*.html")):
         source = page.read_text()
         updated = re.sub(r"<img\b[^>]*>", update_tag, source)
         if updated != source:
@@ -223,6 +267,7 @@ def write_crawl_files():
 
 def build_site_seo():
     refresh_home()
+    refresh_editorial_urls()
     add_image_dimensions()
     write_crawl_files()
 
