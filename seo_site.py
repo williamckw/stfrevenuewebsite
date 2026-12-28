@@ -1,6 +1,6 @@
 """Shared search metadata and static-site publishing assets."""
 
-from html import escape
+from html import escape, unescape
 import json
 import os
 from pathlib import Path
@@ -253,6 +253,40 @@ def add_image_dimensions():
     for page in list(ROOT.glob("*.html")) + list((ROOT / "news").glob("*.html")) + list((ROOT / "events").glob("*.html")):
         source = page.read_text()
         updated = re.sub(r"<img\b[^>]*>", update_tag, source)
+        if updated != source:
+            page.write_text(updated)
+
+
+def add_external_link_targets():
+    """Keep the STF page open when a visitor follows another website."""
+    site_host = urlsplit(BASE).netloc.lower()
+
+    def update_tag(match):
+        tag = match.group(0)
+        href = re.search(r'\bhref\s*=\s*(["\'])(.*?)\1', tag, re.IGNORECASE | re.DOTALL)
+        if not href:
+            return tag
+        address = urlsplit(unescape(href.group(2)))
+        if address.scheme not in ("http", "https") or address.netloc.lower() == site_host:
+            return tag
+        if re.search(r'\btarget\s*=', tag, re.IGNORECASE):
+            tag = re.sub(r'\btarget\s*=\s*(["\']).*?\1', 'target="_blank"', tag, count=1, flags=re.IGNORECASE | re.DOTALL)
+        else:
+            tag = tag[:-1] + ' target="_blank">'
+        rel = re.search(r'\brel\s*=\s*(["\'])(.*?)\1', tag, re.IGNORECASE | re.DOTALL)
+        if rel:
+            values = rel.group(2).split()
+            for value in ("noopener", "noreferrer"):
+                if value not in values:
+                    values.append(value)
+            tag = tag[:rel.start()] + 'rel="' + ' '.join(values) + '"' + tag[rel.end():]
+        else:
+            tag = tag[:-1] + ' rel="noopener noreferrer">'
+        return tag
+
+    for page in list(ROOT.glob("*.html")) + list((ROOT / "news").glob("*.html")) + list((ROOT / "events").glob("*.html")):
+        source = page.read_text()
+        updated = re.sub(r'<a\b[^>]*>', update_tag, source, flags=re.IGNORECASE)
         if updated != source:
             page.write_text(updated)
 

@@ -40,7 +40,7 @@ class Page(HTMLParser):
         elif tag == "meta" and attrs.get("name") == "description":
             self.description.append(attrs.get("content", ""))
         elif tag == "a":
-            self.links.append(attrs.get("href", ""))
+            self.links.append(attrs)
         elif tag == "img":
             self.images.append(attrs)
 
@@ -86,7 +86,14 @@ def main():
         for image in page.images:
             if not image.get("width") or not image.get("height"):
                 errors.append(f"{prefix}: image lacks dimensions: {image.get('src')}")
-        for url in page.links + [image.get("src", "") for image in page.images]:
+        for link in page.links:
+            url = link.get("href", "")
+            address = urlsplit(url)
+            if address.scheme in ("http", "https") and address.netloc.lower() != urlsplit(BASE).netloc.lower():
+                rel = link.get("rel", "").split()
+                if link.get("target") != "_blank" or "noopener" not in rel or "noreferrer" not in rel:
+                    errors.append(f"{prefix}: external link must open safely in a new tab: {url}")
+        for url in [link.get("href", "") for link in page.links] + [image.get("src", "") for image in page.images]:
             parts = urlsplit(url)
             if not parts.path or parts.scheme or parts.netloc or parts.path.startswith("/"):
                 continue

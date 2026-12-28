@@ -180,6 +180,12 @@ function stf_url(?string $value): string {
     return is_array($parts) && in_array($parts['scheme'] ?? '', ['https', 'http'], true) && !empty($parts['host']) ? $value : '';
 }
 
+function stf_link_attrs(string $url): string {
+    $host = strtolower((string)(parse_url(html_entity_decode($url, ENT_QUOTES | ENT_HTML5, 'UTF-8'), PHP_URL_HOST) ?: ''));
+    $siteHost = strtolower((string)(parse_url(STF_BASE, PHP_URL_HOST) ?: ''));
+    return $host !== '' && $host !== $siteHost ? ' target="_blank" rel="noopener noreferrer"' : '';
+}
+
 function stf_categories(array $item): array {
     $categories = $item['categories'] ?? null;
     if (!is_array($categories)) { $categories = [trim((string)($item['category'] ?? ''))]; }
@@ -232,7 +238,7 @@ function stf_image(?string $value, int $depth = 0): string {
 function stf_inline(string $text): string {
     $text = stf_h($text);
     $text = preg_replace_callback('/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/',
-        fn($m) => '<a href="' . $m[2] . '" rel="noopener noreferrer">' . $m[1] . '</a>', $text);
+        fn($m) => '<a href="' . $m[2] . '"' . stf_link_attrs($m[2]) . '>' . $m[1] . '</a>', $text);
     $text = preg_replace('/\*\*([^*]+)\*\*/', '<strong>$1</strong>', $text);
     return preg_replace('/\*([^*]+)\*/', '<em>$1</em>', $text);
 }
@@ -307,7 +313,7 @@ function stf_render_blocks(array $item): string {
                     $html .= '<div class="post-block post-button-block"><span class="btn ' . $style . ' post-button-expired" aria-disabled="true">' . $content . ' · Closed</span></div>';
                 } else {
                     $expires = $expiry ? ' data-button-expires="' . stf_h($expiry->format(DATE_ATOM)) . '"' : '';
-                    $html .= '<div class="post-block post-button-block"><a class="btn ' . $style . '" href="' . stf_h($url) . '" target="_blank" rel="noopener noreferrer"' . $expires . '>' . $content . '</a></div>';
+                    $html .= '<div class="post-block post-button-block"><a class="btn ' . $style . '" href="' . stf_h($url) . '"' . stf_link_attrs($url) . $expires . '>' . $content . '</a></div>';
                 }
             }
         }
@@ -399,8 +405,8 @@ function stf_detail(array $item, array $related = [], bool $preview = false): st
     $eventInfo = $detailRows && (!array_key_exists('show_event_info', $item) || $item['show_event_info']) ? '<div class="post-event-info"><p class="post-kicker">EVENT DETAILS</p><dl>' . $detailsHtml . '</dl></div>' : '';
     $category = $kind === 'events' ? 'EVENTS' : mb_strtoupper(stf_category_label($item));
     $actions = '';
-    if ($url = stf_url($item['registration_url'] ?? '')) { $actions .= '<a class="btn solid" href="' . stf_h($url) . '" rel="noopener noreferrer">Event registration ↗</a>'; }
-    if ($url = stf_url($item['source_url'] ?? '')) { $actions .= '<a class="post-source" href="' . stf_h($url) . '" rel="noopener noreferrer">View original announcement ↗</a>'; }
+    if ($url = stf_url($item['registration_url'] ?? '')) { $actions .= '<a class="btn solid" href="' . stf_h($url) . '"' . stf_link_attrs($url) . '>Event registration ↗</a>'; }
+    if ($url = stf_url($item['source_url'] ?? '')) { $actions .= '<a class="post-source" href="' . stf_h($url) . '"' . stf_link_attrs($url) . '>View original announcement ↗</a>'; }
     $actionsHtml = $actions ? '<div class="post-actions">' . $actions . '</div>' : '';
     $coverImage = stf_image_button($item['cover'] ?? '', $item['cover_alt'] ?? '');
     if ($layout === 'poster') {

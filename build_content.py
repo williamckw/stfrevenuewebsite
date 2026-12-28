@@ -1,7 +1,7 @@
 """Render editorial JSON entries into the static STF Revenue site."""
 
 from datetime import date, datetime, timezone, timedelta
-from html import escape
+from html import escape, unescape
 import json
 from pathlib import Path
 import re
@@ -24,6 +24,11 @@ def safe_url(value):
     if parsed.scheme in {"https", "http"} and parsed.netloc:
         return value
     return ""
+
+
+def link_attrs(value):
+    host = urlparse(unescape(value)).netloc.lower()
+    return ' target="_blank" rel="noopener noreferrer"' if host and host != urlparse(BASE).netloc.lower() else ""
 
 
 def category_label(item):
@@ -83,7 +88,7 @@ def pretty_day(value):
 def inline(text):
     text = h(text)
     text = re.sub(r"\[([^\]]+)\]\((https?://[^\s)]+)\)",
-                  lambda m: f'<a href="{m.group(2)}" rel="noopener noreferrer">{m.group(1)}</a>', text)
+                  lambda m: f'<a href="{m.group(2)}"{link_attrs(m.group(2))}>{m.group(1)}</a>', text)
     text = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", text)
     text = re.sub(r"\*([^*]+)\*", r"<em>\1</em>", text)
     return text
@@ -172,7 +177,7 @@ def render_blocks(item):
                     result.append(f'<div class="post-block post-button-block"><span class="btn {style} post-button-expired" aria-disabled="true">{content} · Closed</span></div>')
                 else:
                     expires = f' data-button-expires="{h(expiry.isoformat())}"' if expiry else ""
-                    result.append(f'<div class="post-block post-button-block"><a class="btn {style}" href="{h(url)}" target="_blank" rel="noopener noreferrer"{expires}>{content}</a></div>')
+                    result.append(f'<div class="post-block post-button-block"><a class="btn {style}" href="{h(url)}"{link_attrs(url)}{expires}>{content}</a></div>')
     return "".join(result)
 
 
@@ -285,9 +290,9 @@ def detail(item, related):
     registration = safe_url(item.get("registration_url"))
     actions = ''
     if registration:
-        actions += f'<a class="btn solid" href="{h(registration)}" rel="noopener noreferrer">Event registration ↗</a>'
+        actions += f'<a class="btn solid" href="{h(registration)}"{link_attrs(registration)}>Event registration ↗</a>'
     if source:
-        actions += f'<a class="post-source" href="{h(source)}" rel="noopener noreferrer">View original announcement ↗</a>'
+        actions += f'<a class="post-source" href="{h(source)}"{link_attrs(source)}>View original announcement ↗</a>'
     actions_html = f'<div class="post-actions">{actions}</div>' if actions else ""
     cover_image = image_button(item.get("cover"), item.get("cover_alt"), priority=True)
     if layout == "poster":
