@@ -263,7 +263,7 @@ def build(key, data):
             '<link rel="preload" href="assets/fonts/cormorant-latin.woff2" as="font" type="font/woff2" crossorigin>'
             '<link rel="preload" href="assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>'
             '<link rel="stylesheet" href="styles.css?v=perf-2">'
-            '<link rel="stylesheet" href="subpages.css?v=chrome-9"></head>\n')
+            '<link rel="stylesheet" href="subpages.css?v=chrome-10"></head>\n')
     output = (head + f'<body class="content-upgrade service-page" data-page="{escape(key)}">'
               + tracking_body() + BODY_HEADER + '<main id="main">' + hero + data["body"] + cta
               + '</main>\n' + FOOTER)
