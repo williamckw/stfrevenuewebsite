@@ -447,6 +447,12 @@
     .programme-dialog .btn.outline{background:#fffdfb}
     body.programme-dialog-open{overflow:hidden}
     @media(max-width:700px){.programme:hover,.programme:focus-within{transform:none}.programme-detail-grid{grid-template-columns:1fr}.programme-dialog-actions .btn{width:100%}}
+    @media(max-width:700px){
+      .hero-points{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-width:none}
+      .hero-points a{display:flex;align-items:center;min-height:48px;padding:8px 10px;font-size:12px;line-height:1.35;border:1px solid #d9c5bd;border-radius:10px;background:#fffaf5}
+      .hero-points a:before{flex:0 0 auto}
+      .hero-points a:focus-visible{outline:3px solid var(--wine);outline-offset:2px}
+    }
     @media(prefers-reduced-motion:reduce){.programme,.programme-visual img,.programme-detail-trigger{transition:none}.programme:hover .programme-visual img,.programme:focus-within .programme-visual img{transform:none}}
   </style>
 </head>
