@@ -6,7 +6,7 @@ The Post Admin interface has **English, Bahasa Malaysia and Simplified Chinese**
 
 ## Hosting requirements
 
-- A PHP 8.1+ server with `pdo_sqlite`, `sodium`, `gd`, and `fileinfo` enabled.
+- A PHP 8.1+ server with `pdo_sqlite`, `sodium`, `gd`, `fileinfo`, and Argon2id password support enabled.
 - HTTPS for the entire site. The admin rejects ordinary HTTP requests; localhost is allowed only for local testing.
 - A document root you can set to the bundle's `public/` directory. The sibling `private/` directory must **never** be web accessible.
 - Write permission for PHP to `private/`, `private/sessions/`, `private/uploads/`, `public/news/`, `public/events/`, `public/assets/uploads/`, and the public archive/sitemap files.
@@ -41,6 +41,14 @@ The separate private featured image is also converted to a 1200 × 750 WebP thum
 
 The floating **Preview** button opens the current form in a new tab without saving or publishing it. Saving records the signed-in username and a recent activity history in the private dashboard; these details do not appear on the public post. The dashboard also marks older imported posts as Imported.
 
+### Saved versions and administrator review
+
+Each edit keeps an encrypted copy of the previous post in the private database. An administrator can open **More actions & activity → Saved versions**, review an earlier version in a private preview, and restore it. Restoring keeps the former current version as another saved version, so the decision can be reversed. Restoring a draft also makes the post a draft again; check its public status after restoration.
+
+If a save or publication fails unexpectedly, Post Admin creates an **Issues needing attention** alert on the administrator dashboard. It also attempts to email every approved administrator whose profile has an address when STF SMTP is configured. The alert does not restore content automatically. An administrator should inspect the post, its saved versions and the public page, resolve the underlying error, then restore or republish as needed and mark the alert reviewed. Without SMTP settings or an administrator email address, the dashboard alert remains available but no email can be delivered.
+
+During publication, the application temporarily keeps private copies of the public files it changes. If the publish step fails, it restores those files before reporting the error. If even that restoration fails, it keeps the rollback copies in `private/publish-rollback-*` and writes their location to the PHP error log for server-operator recovery. These temporary copies do not replace regular, off-server backups of the database, encryption key and private uploads.
+
 Use **Duplicate** beside an existing story or event to copy its layout and content into a new private draft. Edit the copy, save, preview and publish it. Older posts continue to display through their original body and gallery data; opening one in the editor converts those fields into editable blocks when it is next saved.
 
 The **Cover presentation** setting keeps portrait posters fully visible, with event details below the image. Choose Automatic for new uploads, or select Wide photo, Square artwork, or Portrait poster when you want to control the layout. Gallery images also display without cropping.
@@ -59,9 +67,11 @@ Text blocks accept paragraphs, `##` headings, `-` list items, `**bold**`, `*ital
 - Staff controls record who created each account, the latest sign-in and recent account changes. Existing staff accounts are migrated as active editors; the original `postadmin` account becomes an administrator. Active sessions are invalidated when an account is suspended, its role changes or its password is reset.
 - To recover an administrator password on the server, run `php private/setup.php postadmin` and set a new password. Protect server access and the private database backup.
 
-- Passwords are one-way hashed with Argon2id where available, otherwise PHP's current default password hash. They are never stored in readable form.
+- Passwords are one-way hashed with Argon2id. Older hashes are upgraded on successful sign-in. They are never stored in readable or reversibly encrypted form.
 - Editorial records, including drafts, are encrypted in SQLite with libsodium Secretbox. Uploaded images are also encrypted outside the web root until an entry is published. The key, database and draft images are excluded from Git.
-- Staff sessions use server-side storage, regenerated IDs after login, `HttpOnly` and `SameSite=Strict` cookies, idle/absolute timeouts, CSRF tokens, and login attempt limits.
+- Saved post versions and notification email addresses use the same encryption. A keyed lookup allows the application to reject duplicate email addresses without storing a readable copy. Account names and security alert metadata remain in the private database; keep that database and its backups restricted to server operators. Do not upload the `private/` directory into the web root.
+- Staff sessions use server-side storage, regenerated IDs after login, `HttpOnly` and `SameSite=Strict` cookies, idle/absolute timeouts, CSRF tokens, and a 15-minute login attempt limit across both IP address and account name. Changing a profile email requires the current password.
+- The admin sends `noindex` and `no-store` headers. Uploads are accepted only as verified image uploads, decoded and re-encoded as WebP, with an 8 MB file limit and a 16-million-pixel limit.
 - HTTPS encrypts browser traffic in production. Published pages and photos remain public by design so visitors and search engines can read them.
 
 Back up the private database and key securely. Restrict server access to staff and keep PHP and the host updated. There is no email password recovery or public sign-up; an administrator or server operator must reset access when needed.
