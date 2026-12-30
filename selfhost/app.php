@@ -17,6 +17,7 @@ function stf_db(): PDO {
         $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         $db->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
         $db->exec('PRAGMA busy_timeout=5000');
+        $db->exec('PRAGMA secure_delete=ON');
     }
     return $db;
 }
@@ -37,18 +38,66 @@ function stf_user_schema(): void {
         'created_by' => "TEXT NOT NULL DEFAULT ''",
         'last_login_at' => "TEXT NOT NULL DEFAULT ''",
         'email' => "TEXT NOT NULL DEFAULT ''",
+        'email_cipher' => "TEXT NOT NULL DEFAULT ''",
+        'email_lookup' => "TEXT NOT NULL DEFAULT ''",
     ] as $name => $definition) {
         if (!in_array($name, $columns, true)) { $db->exec('ALTER TABLE users ADD COLUMN ' . $name . ' ' . $definition); }
     }
     if ($legacy) { $db->exec("UPDATE users SET role = 'admin' WHERE username = 'postadmin'"); }
     $db->exec('CREATE TABLE IF NOT EXISTS user_activity (id INTEGER PRIMARY KEY AUTOINCREMENT, actor TEXT NOT NULL, action TEXT NOT NULL, target TEXT NOT NULL, occurred_at TEXT NOT NULL)');
     $db->exec("CREATE UNIQUE INDEX IF NOT EXISTS users_email_unique ON users(lower(email)) WHERE email <> ''");
+    $staff = $db->query('SELECT username,email,email_cipher,email_lookup FROM users')->fetchAll();
+    $migratedEmail = false;
+    foreach ($staff as $member) {
+        if ($member['email'] !== '') {
+            $email = strtolower($member['email']);
+            $db->prepare('UPDATE users SET email = ?, email_cipher = ?, email_lookup = ? WHERE username = ?')
+                ->execute(['', stf_encrypt(['email' => $email]), stf_email_lookup($email), $member['username']]);
+            $migratedEmail = true;
+        } elseif ($member['email_cipher'] !== '' && $member['email_lookup'] === '') {
+            $db->prepare('UPDATE users SET email_lookup = ? WHERE username = ?')
+                ->execute([stf_email_lookup(stf_user_email($member['email_cipher'])), $member['username']]);
+        }
+    }
+    $db->exec("CREATE UNIQUE INDEX IF NOT EXISTS users_email_lookup_unique ON users(email_lookup) WHERE email_lookup <> ''");
+    if ($migratedEmail) { $db->exec('VACUUM'); }
+    $db->exec('CREATE TABLE IF NOT EXISTS entry_revisions (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, slug TEXT NOT NULL, payload TEXT NOT NULL, saved_at TEXT NOT NULL, saved_by TEXT NOT NULL)');
+    $db->exec('CREATE INDEX IF NOT EXISTS entry_revisions_lookup ON entry_revisions(kind, slug, id DESC)');
+    $db->exec('CREATE TABLE IF NOT EXISTS admin_alerts (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, actor TEXT NOT NULL, subject TEXT NOT NULL, detail TEXT NOT NULL, reviewed_at TEXT NOT NULL DEFAULT \'\', reviewed_by TEXT NOT NULL DEFAULT \'\')');
+    $attemptColumns = array_column($db->query('PRAGMA table_info(login_attempts)')->fetchAll(), 'name');
+    if ($attemptColumns && !in_array('username', $attemptColumns, true)) {
+        $db->exec("ALTER TABLE login_attempts ADD COLUMN username TEXT NOT NULL DEFAULT ''");
+    }
+    if ($attemptColumns) {
+        $db->exec('CREATE INDEX IF NOT EXISTS login_attempts_ip_time ON login_attempts(ip, attempted_at)');
+        $db->exec('CREATE INDEX IF NOT EXISTS login_attempts_user_time ON login_attempts(username, attempted_at)');
+    }
     $ready = true;
 }
 
 function stf_user_audit(string $action, string $target): void {
     stf_db()->prepare('INSERT INTO user_activity(actor,action,target,occurred_at) VALUES(?,?,?,?)')
         ->execute([(string)($_SESSION['user'] ?? 'setup'), $action, $target, gmdate('c')]);
+}
+
+function stf_admin_alert(string $subject, string $detail): void {
+    try {
+        stf_db()->prepare('INSERT INTO admin_alerts(created_at,actor,subject,detail) VALUES(?,?,?,?)')
+            ->execute([gmdate('c'), (string)($_SESSION['user'] ?? 'system'), $subject, $detail]);
+        $recipients = stf_db()->query("SELECT email_cipher FROM users WHERE role = 'admin' AND approved = 1 AND email_cipher <> ''")->fetchAll(PDO::FETCH_COLUMN);
+        foreach (array_unique($recipients) as $recipient) {
+            try {
+                $email = stf_user_email($recipient);
+                stf_mail_send($email, 'STF Revenue Post Admin needs review',
+                    "A Post Admin operation needs administrator review.\n\n$subject\n\nSign in to Post Admin to inspect the alert and any saved versions. No content was restored automatically.\n\nSTF Revenue");
+            } catch (Throwable $mailError) { error_log('STF admin alert email failed: ' . $mailError->getMessage()); }
+        }
+    } catch (Throwable $alertError) { error_log('STF admin alert could not be recorded: ' . $alertError->getMessage()); }
+}
+
+function stf_password_hash(string $password): string {
+    if (!defined('PASSWORD_ARGON2ID')) { throw new RuntimeException('PHP Argon2id support is required.'); }
+    return password_hash($password, PASSWORD_ARGON2ID, ['memory_cost' => 65536, 'time_cost' => 3, 'threads' => 1]);
 }
 
 function stf_require_admin(): void {
@@ -87,6 +136,18 @@ function stf_key(): string {
         throw new RuntimeException('Private encryption key is missing. Run setup.php.');
     }
     return $key;
+}
+
+function stf_email_lookup(string $email): string {
+    return $email === '' ? '' : hash_hmac('sha256', strtolower($email), stf_key());
+}
+
+function stf_email_cipher(string $email): string {
+    return $email === '' ? '' : stf_encrypt(['email' => strtolower($email)]);
+}
+
+function stf_user_email(string $cipher): string {
+    return $cipher === '' ? '' : (string)(stf_decrypt($cipher)['email'] ?? '');
 }
 
 function stf_encrypt(array $data): string {
@@ -160,6 +221,53 @@ function stf_save(string $kind, string $slug, array $data): void {
     $stmt = stf_db()->prepare('INSERT INTO entries(kind, slug, draft, payload, updated_at) VALUES(?,?,?,?,?)
         ON CONFLICT(kind,slug) DO UPDATE SET draft=excluded.draft,payload=excluded.payload,updated_at=excluded.updated_at');
     $stmt->execute([$kind, $slug, !empty($data['draft']) ? 1 : 0, stf_encrypt($data), gmdate('c')]);
+}
+
+function stf_save_with_revision(string $kind, string $slug, array $data, ?array $previous): void {
+    $db = stf_db();
+    $db->beginTransaction();
+    try {
+        if ($previous !== null) {
+            $db->prepare('INSERT INTO entry_revisions(kind,slug,payload,saved_at,saved_by) VALUES(?,?,?,?,?)')
+                ->execute([$kind, $slug, stf_encrypt($previous), (string)($previous['updated_at'] ?? gmdate('c')), (string)($previous['updated_by'] ?? $previous['created_by'] ?? 'Imported')]);
+        }
+        stf_save($kind, $slug, $data);
+        $db->commit();
+    } catch (Throwable $error) {
+        if ($db->inTransaction()) { $db->rollBack(); }
+        throw $error;
+    }
+}
+
+function stf_revision(int $id): ?array {
+    $stmt = stf_db()->prepare('SELECT id,kind,slug,payload,saved_at,saved_by FROM entry_revisions WHERE id = ?');
+    $stmt->execute([$id]);
+    $row = $stmt->fetch();
+    return $row ?: null;
+}
+
+function stf_restore_revision(int $id): string {
+    stf_require_admin();
+    $revision = stf_revision($id);
+    if (!$revision) { throw new InvalidArgumentException('Saved version not found.'); }
+    $kind = $revision['kind']; $slug = $revision['slug'];
+    $current = stf_entry($kind, $slug);
+    if (!$current) { throw new InvalidArgumentException('The current post could not be found.'); }
+    $restored = stf_decrypt($revision['payload']);
+    $actor = (string)$_SESSION['user']; $now = gmdate('c');
+    $restored['updated_by'] = $actor;
+    $restored['updated_at'] = $now;
+    $history = $current['history'] ?? [];
+    $history[] = ['at' => $now, 'by' => $actor, 'action' => 'Restored saved version #' . $id];
+    $restored['history'] = array_slice($history, -30);
+    stf_save_with_revision($kind, $slug, $restored, $current);
+    try { stf_publish(); }
+    catch (Throwable $error) {
+        stf_admin_alert('Publishing failed after restoring ' . $kind . '/' . $slug, $error->getMessage());
+        throw new RuntimeException('The version was restored in Post Admin, but publishing failed. Review the administrator alert.');
+    }
+    stf_user_audit('Restored post version #' . $id, $kind . '/' . $slug);
+    return 'Saved version restored and published.';
 }
 
 function stf_slug(string $title): string {
@@ -338,6 +446,45 @@ function stf_write(string $path, string $contents): void {
     }
 }
 
+function stf_publish_backup(string $path, string $directory, array &$before): void {
+    if (array_key_exists($path, $before)) { return; }
+    if (!is_file($path)) { $before[$path] = null; return; }
+    $backup = $directory . '/' . hash('sha256', $path);
+    if (!copy($path, $backup)) { throw new RuntimeException('Could not prepare a publication rollback copy.'); }
+    chmod($backup, 0600);
+    $before[$path] = $backup;
+}
+
+function stf_publish_write(string $path, string $contents, string $directory, array &$before): void {
+    stf_publish_backup($path, $directory, $before);
+    stf_write($path, $contents);
+}
+
+function stf_publish_delete(string $path, string $directory, array &$before): void {
+    stf_publish_backup($path, $directory, $before);
+    if (is_file($path) && !unlink($path)) { throw new RuntimeException('Could not remove an outdated published file.'); }
+}
+
+function stf_publish_rollback(array $before): bool {
+    $complete = true;
+    foreach (array_reverse($before, true) as $path => $backup) {
+        try {
+            if ($backup === null) {
+                if (is_file($path) && !unlink($path)) { throw new RuntimeException('Could not remove newly published file.'); }
+            }
+            else {
+                $contents = file_get_contents($backup);
+                if ($contents === false) { throw new RuntimeException('Rollback copy is unreadable.'); }
+                stf_write($path, $contents);
+            }
+        } catch (Throwable $error) {
+            $complete = false;
+            error_log('STF publication rollback failed for ' . $path . ': ' . $error->getMessage());
+        }
+    }
+    return $complete;
+}
+
 function stf_metadata(array $item): string {
     $kind = $item['kind'];
     $title = $item['title'] . ' | STF Revenue';
@@ -438,6 +585,10 @@ function stf_detail(array $item, array $related = [], bool $preview = false): st
 function stf_publish(): void {
     $lock = fopen(STF_PRIVATE . '/publish.lock', 'c');
     if (!$lock || !flock($lock, LOCK_EX)) { throw new RuntimeException('Could not lock publisher.'); }
+    $rollbackDirectory = STF_PRIVATE . '/publish-rollback-' . bin2hex(random_bytes(8));
+    if (!mkdir($rollbackDirectory, 0700)) { flock($lock, LOCK_UN); fclose($lock); throw new RuntimeException('Could not prepare publication rollback.'); }
+    $before = [];
+    $rollbackComplete = true;
     try {
         $all = array_merge(stf_entries('news', true), stf_entries('events', true));
         usort($all, fn($a, $b) => strcmp($b['published_at'], $a['published_at']));
@@ -460,7 +611,7 @@ function stf_publish(): void {
         foreach (array_keys($neededImages) as $name) {
             $encrypted = file_get_contents(STF_PRIVATE . '/uploads/' . $name . '.enc');
             if ($encrypted === false) { throw new RuntimeException('Missing private image: ' . $name); }
-            stf_write($publicUploads . '/' . $name, stf_decrypt_bytes($encrypted));
+            stf_publish_write($publicUploads . '/' . $name, stf_decrypt_bytes($encrypted), $rollbackDirectory, $before);
         }
         foreach (['news', 'events'] as $kind) {
             $items = array_values(array_filter($all, fn($x) => $x['kind'] === $kind));
@@ -472,29 +623,39 @@ function stf_publish(): void {
             if (!is_dir($folder)) { mkdir($folder, 0755, true); }
             foreach ($items as $item) {
                 $related = array_values(array_filter($items, fn($x) => $x['slug'] !== $item['slug']));
-                stf_write($folder . '/' . $item['slug'] . '.html', stf_detail($item, $related));
+                stf_publish_write($folder . '/' . $item['slug'] . '.html', stf_detail($item, $related), $rollbackDirectory, $before);
             }
-            stf_write(STF_PUBLIC . '/' . $kind . '.html', $archive);
+            stf_publish_write(STF_PUBLIC . '/' . $kind . '.html', $archive, $rollbackDirectory, $before);
             $keep = array_map(fn($x) => $x['slug'] . '.html', $items);
-            foreach (glob($folder . '/*.html') ?: [] as $old) { if (!in_array(basename($old), $keep, true)) { unlink($old); } }
+            foreach (glob($folder . '/*.html') ?: [] as $old) { if (!in_array(basename($old), $keep, true)) { stf_publish_delete($old, $rollbackDirectory, $before); } }
         }
         $hub = file_get_contents(STF_PRIVATE . '/templates/updates.html');
         if ($hub === false) { throw new RuntimeException('Updates template missing.'); }
         $cards = implode('', array_map('stf_card', $all));
-        stf_write(STF_PUBLIC . '/updates.html', str_replace('<!-- CMS_ALL_POSTS -->', $cards, $hub));
+        stf_publish_write(STF_PUBLIC . '/updates.html', str_replace('<!-- CMS_ALL_POSTS -->', $cards, $hub), $rollbackDirectory, $before);
         $xml = new DOMDocument();
-        $xml->load(STF_PRIVATE . '/templates/sitemap.xml');
+        if (!@$xml->load(STF_PRIVATE . '/templates/sitemap.xml', LIBXML_NONET)) {
+            throw new RuntimeException('Sitemap template is missing or invalid.');
+        }
         $root = $xml->documentElement;
         foreach ($all as $item) {
             $url = $xml->createElementNS('http://www.sitemaps.org/schemas/sitemap/0.9', 'url');
             $loc = $xml->createElementNS('http://www.sitemaps.org/schemas/sitemap/0.9', 'loc', STF_BASE . $item['kind'] . '/' . $item['slug'] . '.html');
             $url->appendChild($loc); $root->appendChild($url);
         }
-        stf_write(STF_PUBLIC . '/sitemap.xml', $xml->saveXML());
+        stf_publish_write(STF_PUBLIC . '/sitemap.xml', $xml->saveXML(), $rollbackDirectory, $before);
         foreach (glob($publicUploads . '/editor-*.webp') ?: [] as $path) {
-            if (!isset($neededImages[basename($path)])) { unlink($path); }
+            if (!isset($neededImages[basename($path)])) { stf_publish_delete($path, $rollbackDirectory, $before); }
         }
+    } catch (Throwable $error) {
+        $rollbackComplete = stf_publish_rollback($before);
+        if (!$rollbackComplete) { error_log('STF publication rollback copies retained in ' . $rollbackDirectory); }
+        throw $error;
     } finally {
+        if ($rollbackComplete) {
+            foreach (glob($rollbackDirectory . '/*') ?: [] as $backup) { @unlink($backup); }
+            @rmdir($rollbackDirectory);
+        }
         flock($lock, LOCK_UN); fclose($lock);
     }
 }
@@ -504,9 +665,12 @@ function stf_upload(array $file, string $preset = 'content'): ?string {
     if (($file['error'] ?? -1) !== UPLOAD_ERR_OK || ($file['size'] ?? 0) > 8 * 1024 * 1024) {
         throw new InvalidArgumentException('Image upload failed or exceeds 8 MB.');
     }
+    if (!is_string($file['tmp_name'] ?? null) || !is_uploaded_file($file['tmp_name'])) {
+        throw new InvalidArgumentException('Image upload was not received securely.');
+    }
     $info = getimagesize($file['tmp_name']);
-    if (!$info || $info[0] > 6000 || $info[1] > 6000 || $info[0] < 1 || $info[1] < 1) {
-        throw new InvalidArgumentException('Upload a valid JPEG, PNG or WebP image up to 6000 pixels wide.');
+    if (!$info || $info[0] > 6000 || $info[1] > 6000 || $info[0] < 1 || $info[1] < 1 || $info[0] * $info[1] > 16000000) {
+        throw new InvalidArgumentException('Upload a valid JPEG, PNG or WebP image with no more than 16 million pixels.');
     }
     $image = match ($info[2]) {
         IMAGETYPE_JPEG => imagecreatefromjpeg($file['tmp_name']),
@@ -542,6 +706,8 @@ function stf_upload(array $file, string $preset = 'content'): ?string {
         $bytes = ob_get_clean();
         if ($bytes !== false && strlen($bytes) <= $targetBytes) { break; }
     }
+    imagedestroy($image);
+    imagedestroy($output);
     if ($bytes === false) { throw new RuntimeException('Could not encode uploaded image.'); }
     $path = $dir . '/' . $name . '.enc';
     if (file_put_contents($path, stf_encrypt_bytes($bytes), LOCK_EX) === false) { throw new RuntimeException('Could not store uploaded image.'); }
@@ -561,6 +727,9 @@ function stf_start_session(): void {
     if (!stf_secure_request()) { http_response_code(403); exit('Admin requires HTTPS.'); }
     header('X-Content-Type-Options: nosniff');
     header('X-Frame-Options: DENY');
+    header('X-Robots-Tag: noindex, nofollow, noarchive');
+    header('Cross-Origin-Opener-Policy: same-origin');
+    header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
     header('Referrer-Policy: same-origin');
     if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') { header('Strict-Transport-Security: max-age=31536000'); }
     header('Cache-Control: no-store, private');
@@ -604,17 +773,21 @@ function stf_login(string $username, string $password): bool {
     $db = stf_db();
     $ip = substr($_SERVER['REMOTE_ADDR'] ?? '', 0, 64);
     $db->prepare('DELETE FROM login_attempts WHERE attempted_at < ?')->execute([time() - 900]);
-    $stmt = $db->prepare('SELECT COUNT(*) FROM login_attempts WHERE ip = ?');
-    $stmt->execute([$ip]);
+    $username = substr($username, 0, 80);
+    $stmt = $db->prepare('SELECT COUNT(*) FROM login_attempts WHERE ip = ? OR username = ?');
+    $stmt->execute([$ip, mb_strtolower($username)]);
     if ((int)$stmt->fetchColumn() >= 5) { return false; }
     $stmt = $db->prepare('SELECT password_hash,role,approved,must_change_password,session_version FROM users WHERE username = ?');
     $stmt->execute([$username]);
     $account = $stmt->fetch();
     if (!$account || (int)$account['approved'] !== 1 || !password_verify($password, $account['password_hash'])) {
-        $db->prepare('INSERT INTO login_attempts(ip,attempted_at) VALUES(?,?)')->execute([$ip, time()]);
+        $db->prepare('INSERT INTO login_attempts(ip,attempted_at,username) VALUES(?,?,?)')->execute([$ip, time(), mb_strtolower($username)]);
         return false;
     }
-    $db->prepare('DELETE FROM login_attempts WHERE ip = ?')->execute([$ip]);
+    $db->prepare('DELETE FROM login_attempts WHERE ip = ? OR username = ?')->execute([$ip, mb_strtolower($username)]);
+    if (password_needs_rehash($account['password_hash'], PASSWORD_ARGON2ID, ['memory_cost' => 65536, 'time_cost' => 3, 'threads' => 1])) {
+        $db->prepare('UPDATE users SET password_hash = ? WHERE username = ?')->execute([stf_password_hash($password), $username]);
+    }
     session_regenerate_id(true);
     $_SESSION['user'] = $username;
     $_SESSION['role'] = $account['role'];
@@ -827,7 +1000,7 @@ function stf_save_form(bool $persist = true): array {
             $history = $existing['history'] ?? [];
             $history[] = ['at' => $now, 'by' => $actor, 'action' => !$existing ? 'Created' : ($data['draft'] ? 'Saved draft' : 'Updated')];
             $data['history'] = array_slice($history, -30);
-            stf_save($kind, $slug, $data);
+            stf_save_with_revision($kind, $slug, $data, $existing);
             $stored = true;
             stf_publish();
         }
@@ -838,6 +1011,9 @@ function stf_save_form(bool $persist = true): array {
                 @unlink(STF_PRIVATE . '/uploads/' . $name . '.enc');
             }
             $GLOBALS['stf_request_uploads'] = array_slice($GLOBALS['stf_request_uploads'] ?? [], 0, $uploadOffset);
+        }
+        if ($persist && !($error instanceof InvalidArgumentException)) {
+            stf_admin_alert('Post save or publishing failed', ($kind ?? 'unknown') . '/' . ($slug ?? 'new') . ': ' . $error->getMessage());
         }
         throw $error;
     }
@@ -874,9 +1050,10 @@ function stf_password_page(?string $error = null): void {
 
 function stf_settings_content(): string {
     stf_require_admin();
-    $users = stf_db()->query('SELECT username,email,role,approved,must_change_password,created_at,created_by,last_login_at FROM users ORDER BY username')->fetchAll();
+    $users = stf_db()->query('SELECT username,email_cipher,role,approved,must_change_password,created_at,created_by,last_login_at FROM users ORDER BY username')->fetchAll();
     $rows = '';
     foreach ($users as $user) {
+        $user['email'] = stf_user_email($user['email_cipher']);
         $username = $user['username'];
         $status = (int)$user['approved'];
         $statusLabel = $status === 1 ? (!empty($user['must_change_password']) ? 'Active · password change due' : 'Active') : ($status === 0 ? 'Pending approval' : 'Suspended');
@@ -918,17 +1095,18 @@ function stf_settings_content(): string {
 
 function stf_profile_page(?string $error = null): void {
     $username = (string)$_SESSION['user'];
-    $stmt = stf_db()->prepare('SELECT username,email,role,created_at,last_login_at FROM users WHERE username = ?');
+    $stmt = stf_db()->prepare('SELECT username,email_cipher,role,created_at,last_login_at FROM users WHERE username = ?');
     $stmt->execute([$username]);
     $user = $stmt->fetch();
     if (!$user) { http_response_code(403); exit('Account not found.'); }
+    $user['email'] = stf_user_email($user['email_cipher']);
     $flash = $_SESSION['flash'] ?? ''; unset($_SESSION['flash']);
     $notice = $error ? '<div class="notice error">' . stf_h($error) . '</div>' : ($flash ? '<div class="notice">' . stf_h($flash) . '</div>' : '');
     $isAdmin = $user['role'] === 'admin';
     $menu = '<div class="profile-jump"><a href="#account">My details</a><a href="#password">Password</a>' . ($isAdmin ? '<a href="#users">Staff users</a>' : '') . '</div>';
     $lastSignIn = $user['last_login_at'] ? (new DateTimeImmutable($user['last_login_at']))->setTimezone(new DateTimeZone('Asia/Kuala_Lumpur'))->format('j M Y, g:i A') . ' MYT' : 'Not recorded';
     $accountDetails = '<div class="panel profile-card"><div class="profile-avatar" aria-hidden="true">' . stf_h(strtoupper(substr($username, 0, 1))) . '</div><div class="profile-identity"><strong>' . stf_h($username) . '</strong><span>' . stf_h(ucfirst($user['role'])) . ' account</span></div><dl class="profile-facts"><div><dt>Username</dt><dd>' . stf_h($username) . '</dd></div><div><dt>Notification email</dt><dd>' . stf_h($user['email'] ?: 'Not set') . '</dd></div><div><dt>Last sign-in</dt><dd>' . stf_h($lastSignIn) . '</dd></div></dl></div>';
-    $accountEmail = '<form class="panel account-form" method="post" action="/post-admin/"><input type="hidden" name="action" value="update_profile_email">' . stf_csrf() . '<h3>Update my email</h3><p class="panel-intro">Account notices go to this address. An administrator still controls access.</p><label class="field">Email address<input type="email" name="email" value="' . stf_h($user['email']) . '" maxlength="254" autocomplete="email" required></label><button class="button secondary" type="submit">Save email</button></form>';
+    $accountEmail = '<form class="panel account-form" method="post" action="/post-admin/"><input type="hidden" name="action" value="update_profile_email">' . stf_csrf() . '<h3>Update my email</h3><p class="panel-intro">Account notices go to this address. Confirm your password before changing it.</p><label class="field">Email address<input type="email" name="email" value="' . stf_h($user['email']) . '" maxlength="254" autocomplete="email" required></label><label class="field">Current password<input type="password" name="current_password" autocomplete="current-password" required></label><button class="button secondary" type="submit">Save email</button></form>';
     $account = '<section class="profile-section" id="account"><h2>My details</h2><div class="profile-account-grid">' . $accountDetails . $accountEmail . '</div></section>';
     $password = '<section class="profile-section" id="password"><h2>Change password</h2><p class="lede">Use a unique password of at least 12 characters.</p>' . stf_password_form() . '</section>';
     stf_layout('My profile', '<p class="pill">Post Admin account</p><h1>My profile</h1><p class="lede"><span>Manage your account details and sign-in password.</span>' . ($isAdmin ? ' <span>Staff access controls are below.</span>' : '') . '</p>' . $notice . $menu . $account . $password . ($isAdmin ? stf_settings_content() : ''));
@@ -938,11 +1116,16 @@ function stf_update_profile_email(): string {
     $email = strtolower(stf_field('email', 254));
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) { throw new InvalidArgumentException('Enter a valid email address.'); }
     $username = (string)$_SESSION['user'];
-    $stmt = stf_db()->prepare('SELECT email FROM users WHERE username = ?'); $stmt->execute([$username]);
-    if ($stmt->fetchColumn() === $email) { return 'Email is unchanged.'; }
-    $stmt = stf_db()->prepare('SELECT 1 FROM users WHERE lower(email) = ? AND username <> ?'); $stmt->execute([$email, $username]);
+    $stmt = stf_db()->prepare('SELECT email_cipher,password_hash FROM users WHERE username = ?'); $stmt->execute([$username]);
+    $account = $stmt->fetch();
+    if (!$account || !password_verify(stf_field('current_password', 1024), $account['password_hash'])) {
+        throw new InvalidArgumentException('Current password is incorrect.');
+    }
+    if (stf_user_email($account['email_cipher']) === $email) { return 'Email is unchanged.'; }
+    $stmt = stf_db()->prepare('SELECT 1 FROM users WHERE email_lookup = ? AND username <> ?'); $stmt->execute([stf_email_lookup($email), $username]);
     if ($stmt->fetchColumn()) { throw new InvalidArgumentException('That email is already assigned to another user.'); }
-    stf_db()->prepare('UPDATE users SET email = ? WHERE username = ?')->execute([$email, $username]);
+    stf_db()->prepare('UPDATE users SET email = \'\', email_cipher = ?, email_lookup = ? WHERE username = ?')
+        ->execute([stf_email_cipher($email), stf_email_lookup($email), $username]);
     stf_user_audit('Updated own notification email', $username);
     return 'Profile email updated.';
 }
@@ -967,17 +1150,18 @@ function stf_user_action(string $action): string {
         if (!in_array($role, ['editor', 'admin'], true)) { throw new InvalidArgumentException('Choose a valid role.'); }
         $stmt = $db->prepare('SELECT 1 FROM users WHERE username = ?'); $stmt->execute([$username]);
         if ($stmt->fetchColumn()) { throw new InvalidArgumentException('That username is already in use.'); }
-        $stmt = $db->prepare('SELECT 1 FROM users WHERE lower(email) = ?'); $stmt->execute([$email]);
+        $stmt = $db->prepare('SELECT 1 FROM users WHERE email_lookup = ?'); $stmt->execute([stf_email_lookup($email)]);
         if ($stmt->fetchColumn()) { throw new InvalidArgumentException('That email is already assigned to another user.'); }
-        $db->prepare('INSERT INTO users(username,email,password_hash,role,approved,must_change_password,session_version,created_at,created_by) VALUES(?,?,?,?,?,?,?,?,?)')
-            ->execute([$username, $email, password_hash($password, PASSWORD_ARGON2ID), $role, 0, 1, 1, gmdate('c'), $_SESSION['user']]);
+        $db->prepare('INSERT INTO users(username,email_cipher,email_lookup,password_hash,role,approved,must_change_password,session_version,created_at,created_by) VALUES(?,?,?,?,?,?,?,?,?,?)')
+            ->execute([$username, stf_email_cipher($email), stf_email_lookup($email), stf_password_hash($password), $role, 0, 1, 1, gmdate('c'), $_SESSION['user']]);
         stf_user_audit('Created pending ' . $role, $username);
         return 'Pending user created. Approve access to send the notification email and allow sign-in.';
     }
     $target = stf_field('target', 40);
-    $stmt = $db->prepare('SELECT username,email,role,approved FROM users WHERE username = ?'); $stmt->execute([$target]);
+    $stmt = $db->prepare('SELECT username,email_cipher,role,approved FROM users WHERE username = ?'); $stmt->execute([$target]);
     $user = $stmt->fetch();
     if (!$user) { throw new InvalidArgumentException('User not found.'); }
+    $user['email'] = stf_user_email($user['email_cipher']);
     if ($action === 'approve_user') {
         if ((int)$user['approved'] === 1) { return 'User is already active.'; }
         $db->prepare('UPDATE users SET approved = 1, session_version = session_version + 1 WHERE username = ?')->execute([$target]);
@@ -1003,9 +1187,10 @@ function stf_user_action(string $action): string {
         $email = strtolower(stf_field('email', 254));
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) { throw new InvalidArgumentException('Enter a valid staff email.'); }
         if ($user['email'] === $email) { return 'Email is unchanged.'; }
-        $stmt = $db->prepare('SELECT 1 FROM users WHERE lower(email) = ? AND username <> ?'); $stmt->execute([$email, $target]);
+        $stmt = $db->prepare('SELECT 1 FROM users WHERE email_lookup = ? AND username <> ?'); $stmt->execute([stf_email_lookup($email), $target]);
         if ($stmt->fetchColumn()) { throw new InvalidArgumentException('That email is already assigned to another user.'); }
-        $db->prepare('UPDATE users SET email = ? WHERE username = ?')->execute([$email, $target]);
+        $db->prepare('UPDATE users SET email = \'\', email_cipher = ?, email_lookup = ? WHERE username = ?')
+            ->execute([stf_email_cipher($email), stf_email_lookup($email), $target]);
         stf_user_audit('Changed notification email', $target);
         return 'Notification email saved.';
     }
@@ -1018,7 +1203,7 @@ function stf_user_action(string $action): string {
         $password = stf_field('temporary_password', 1024);
         if (strlen($password) < 12) { throw new InvalidArgumentException('Temporary password must have at least 12 characters.'); }
         $db->prepare('UPDATE users SET password_hash = ?, must_change_password = 1, session_version = session_version + 1 WHERE username = ?')
-            ->execute([password_hash($password, PASSWORD_ARGON2ID), $target]);
+            ->execute([stf_password_hash($password), $target]);
         stf_user_audit('Reset temporary password', $target);
         return 'Temporary password saved. The user must replace it at next sign-in. ' . stf_notify_staff($target, $user['email'], 'reset');
     }
@@ -1037,11 +1222,49 @@ function stf_change_password(): void {
         throw new InvalidArgumentException('Choose a different password of at least 12 characters and confirm it.');
     }
     stf_db()->prepare('UPDATE users SET password_hash = ?, must_change_password = 0, session_version = session_version + 1 WHERE username = ?')
-        ->execute([password_hash($new, PASSWORD_ARGON2ID), $username]);
+        ->execute([stf_password_hash($new), $username]);
     $_SESSION['session_version']++;
     $_SESSION['must_change_password'] = false;
     session_regenerate_id(true);
     stf_user_audit('Changed password', $username);
+}
+
+function stf_admin_alerts_content(): string {
+    if (($_SESSION['role'] ?? '') !== 'admin') { return ''; }
+    $alerts = stf_db()->query("SELECT id,created_at,actor,subject,detail FROM admin_alerts WHERE reviewed_at = '' ORDER BY id DESC LIMIT 20")->fetchAll();
+    $recipientCount = (int)stf_db()->query("SELECT COUNT(*) FROM users WHERE role = 'admin' AND approved = 1 AND email_cipher <> ''")->fetchColumn();
+    $mailReady = strtolower((string)getenv('STF_MAIL_MODE')) === 'smtp';
+    foreach (['STF_SMTP_HOST', 'STF_SMTP_USER', 'STF_SMTP_PASSWORD', 'STF_SMTP_FROM'] as $setting) {
+        if (!getenv($setting)) { $mailReady = false; }
+    }
+    $setup = '';
+    if ($recipientCount === 0) { $setup .= '<p class="notice">Add an administrator email in Profile to receive issue notifications.</p>'; }
+    if (!$mailReady) { $setup .= '<p class="notice">Email alerts are pending STF SMTP configuration. Dashboard alerts still work.</p>'; }
+    if (!$alerts && $setup === '') { return ''; }
+    $rows = '';
+    foreach ($alerts as $alert) {
+        $rows .= '<div class="row"><div><strong>' . stf_h($alert['subject']) . '</strong><p>' . stf_h($alert['created_at']) . ' · ' . stf_h($alert['actor']) . '</p><p>' . stf_h($alert['detail']) . '</p></div>' .
+            '<form method="post" action="/post-admin/"><input type="hidden" name="action" value="review_alert"><input type="hidden" name="alert_id" value="' . (int)$alert['id'] . '">' . stf_csrf() . '<button class="button secondary" type="submit">Mark reviewed</button></form></div>';
+    }
+    return '<section class="panel" id="admin-alerts"><p class="pill">Administrator review</p><h2>Issues needing attention</h2><p class="lede">Check the post and its saved versions before restoring anything. Mark an alert reviewed once the issue is resolved.</p>' . $setup . ($rows ?: '<p>No open issues.</p>') . '</section>';
+}
+
+function stf_versions_page(string $kind, string $slug, ?string $notice = null, bool $isError = false): void {
+    stf_require_admin();
+    if (!in_array($kind, ['news', 'events'], true) || !preg_match('/^[a-z0-9-]+$/', $slug)) { http_response_code(404); exit('Post not found.'); }
+    $current = stf_entry($kind, $slug);
+    if (!$current) { http_response_code(404); exit('Post not found.'); }
+    $stmt = stf_db()->prepare('SELECT id,payload,saved_at,saved_by FROM entry_revisions WHERE kind = ? AND slug = ? ORDER BY id DESC LIMIT 50');
+    $stmt->execute([$kind, $slug]);
+    $rows = '';
+    foreach ($stmt as $revision) {
+        $item = stf_decrypt($revision['payload']);
+        $id = (int)$revision['id'];
+        $rows .= '<div class="row"><div><strong>' . stf_h($item['title'] ?? 'Untitled') . '</strong><p>' . stf_h(!empty($item['draft']) ? 'Draft' : 'Published') . ' · ' . stf_h($revision['saved_at']) . ' · saved by ' . stf_h($revision['saved_by']) . '</p></div><div class="actions"><a class="button secondary" href="/post-admin/?action=preview_revision&id=' . $id . '" target="_blank" rel="noopener">Review version</a><form method="post" action="/post-admin/"><input type="hidden" name="action" value="restore_revision"><input type="hidden" name="revision_id" value="' . $id . '">' . stf_csrf() . '<button class="button" type="submit">Restore this version</button></form></div></div>';
+    }
+    if ($rows === '') { $rows = '<p>No earlier saved versions yet.</p>'; }
+    $message = $notice ? '<div class="notice' . ($isError ? ' error' : '') . '">' . stf_h($notice) . '</div>' : '';
+    stf_layout('Saved versions', '<p class="pill">Administrator review</p><h1>Saved versions</h1><p class="lede" data-admin-content>' . stf_h($current['title']) . '</p><p class="lede">Review a version before restoring it. The current post is saved as another version, so you can reverse the decision.</p>' . $message . '<div class="actions"><a class="button secondary" href="/post-admin/?action=edit&kind=' . $kind . '&slug=' . rawurlencode($slug) . '">← Back to editor</a></div><section class="panel">' . $rows . '</section>');
 }
 
 function stf_dashboard(string $kind = 'news'): void {
@@ -1064,11 +1287,12 @@ function stf_dashboard(string $kind = 'news'): void {
         $view = $draft ? $preview : '/' . $kind . '/' . rawurlencode($item['slug']) . '.html';
         $thumbnail = $item['admin_feature'] ?? $item['cover_card'] ?? $item['cover'] ?? '';
         $image = $thumbnail ? '<img class="row-feature" src="' . stf_h(stf_admin_image_url($thumbnail)) . '" alt="Private Post Admin preview for ' . stf_h($item['title']) . '" loading="lazy">' : '<div class="row-feature row-feature-empty">No image</div>';
-        $rows .= '<div class="row"><div class="row-main">' . $image . '<div><span class="pill' . ($draft ? ' draft' : '') . '">' . ($draft ? 'Draft' : 'Published') . '</span><h3 data-admin-content>' . stf_h($item['title']) . '</h3><p data-admin-content>' . stf_h(stf_date($item['published_at'] ?? '')) . ' · ' . stf_h($item['summary'] ?? '') . '</p><details class="row-more"><summary>More actions &amp; activity</summary><a href="' . stf_h($copy) . '">Duplicate this post</a>' . $record . '</details></div></div><div class="actions"><a class="button secondary" href="' . stf_h($view) . '" target="_blank" rel="noopener">' . ($draft ? 'Preview draft' : 'View on website') . '</a><a class="button" href="' . stf_h($edit) . '">Edit</a></div></div>';
+        $versionLink = ($_SESSION['role'] ?? '') === 'admin' ? '<a href="/post-admin/?action=versions&kind=' . $kind . '&slug=' . rawurlencode($item['slug']) . '">Saved versions</a>' : '';
+        $rows .= '<div class="row"><div class="row-main">' . $image . '<div><span class="pill' . ($draft ? ' draft' : '') . '">' . ($draft ? 'Draft' : 'Published') . '</span><h3 data-admin-content>' . stf_h($item['title']) . '</h3><p data-admin-content>' . stf_h(stf_date($item['published_at'] ?? '')) . ' · ' . stf_h($item['summary'] ?? '') . '</p><details class="row-more"><summary>More actions &amp; activity</summary><a href="' . stf_h($copy) . '">Duplicate this post</a>' . $versionLink . $record . '</details></div></div><div class="actions"><a class="button secondary" href="' . stf_h($view) . '" target="_blank" rel="noopener">' . ($draft ? 'Preview draft' : 'View on website') . '</a><a class="button" href="' . stf_h($edit) . '">Edit</a></div></div>';
     }
     if ($rows === '') { $rows = '<p class="muted">No entries yet.</p>'; }
     $tabs = '<div class="admin-tabs" aria-label="Manage content"><a href="/post-admin/?kind=news"' . ($kind === 'news' ? ' class="active" aria-current="page"' : '') . '>News & Insights</a><a href="/post-admin/?kind=events"' . ($kind === 'events' ? ' class="active" aria-current="page"' : '') . '>Events</a></div>';
-    stf_layout($label, '<p class="pill">STF Revenue Post Admin</p><h1>' . $label . '</h1><p class="lede">Choose a post to edit, or create a new one. Write it, preview it, then publish when it is ready.</p>' . $notice . $tabs . '<div class="actions"><a class="button" href="/post-admin/?action=new_post">+ New post</a></div><section class="panel"><h2>' . ($kind === 'news' ? 'Stories' : 'Event entries') . '</h2>' . $rows . '</section>');
+    stf_layout($label, '<p class="pill">STF Revenue Post Admin</p><h1>' . $label . '</h1><p class="lede">Choose a post to edit, or create a new one. Write it, preview it, then publish when it is ready.</p>' . $notice . stf_admin_alerts_content() . $tabs . '<div class="actions"><a class="button" href="/post-admin/?action=new_post">+ New post</a></div><section class="panel"><h2>' . ($kind === 'news' ? 'Stories' : 'Event entries') . '</h2>' . $rows . '</section>');
 }
 
 function stf_input(string $label, string $name, string $value = '', string $type = 'text', string $help = '', bool $required = false): string {
@@ -1231,6 +1455,8 @@ function stf_preview_response(array $item, string $kind, string $slug, bool $uns
 }
 
 function run_admin(): void {
+    ini_set('display_errors', '0');
+    ini_set('log_errors', '1');
     if (!is_file(STF_PRIVATE . '/content.sqlite') || !is_file(STF_PRIVATE . '/key.bin')) {
         http_response_code(503); exit('Admin is not initialized. Run php private/setup.php on the server.');
     }
@@ -1276,6 +1502,28 @@ function run_admin(): void {
                 header('Location: /post-admin/?action=profile', true, 303); exit;
             } catch (Throwable $error) { stf_profile_page($error->getMessage()); return; }
         }
+        if ($action === 'review_alert') {
+            stf_require_admin();
+            $id = filter_var($_POST['alert_id'] ?? null, FILTER_VALIDATE_INT);
+            if (!$id || $id < 1) { http_response_code(400); exit('Invalid alert.'); }
+            stf_db()->prepare("UPDATE admin_alerts SET reviewed_at = ?, reviewed_by = ? WHERE id = ? AND reviewed_at = ''")
+                ->execute([gmdate('c'), (string)$_SESSION['user'], $id]);
+            stf_user_audit('Reviewed administrator alert', (string)$id);
+            header('Location: /post-admin/#admin-alerts', true, 303); exit;
+        }
+        if ($action === 'restore_revision') {
+            stf_require_admin();
+            $id = filter_var($_POST['revision_id'] ?? null, FILTER_VALIDATE_INT);
+            if (!$id || $id < 1) { http_response_code(400); exit('Invalid saved version.'); }
+            $revision = stf_revision($id);
+            if (!$revision) { http_response_code(404); exit('Saved version not found.'); }
+            try {
+                $_SESSION['flash'] = stf_restore_revision($id);
+                header('Location: /post-admin/?action=versions&kind=' . $revision['kind'] . '&slug=' . rawurlencode($revision['slug']), true, 303); exit;
+            } catch (Throwable $error) {
+                stf_versions_page($revision['kind'], $revision['slug'], $error->getMessage(), true); return;
+            }
+        }
         if ($action === 'save') {
             try {
                 [$kind, $slug] = stf_save_form();
@@ -1283,7 +1531,8 @@ function run_admin(): void {
                 $_SESSION['flash'] = 'Saved successfully. Preview the page or continue editing.';
                 header('Location: /post-admin/?action=edit&kind=' . $kind . '&slug=' . rawurlencode($slug), true, 303); exit;
             } catch (Throwable $error) {
-                stf_edit_page((string)($_POST['kind'] ?? 'news'), (string)($_POST['slug'] ?? ''), $error->getMessage()); return;
+                $message = $error instanceof InvalidArgumentException ? $error->getMessage() : 'The post could not be saved or published. An administrator has been notified.';
+                stf_edit_page((string)($_POST['kind'] ?? 'news'), (string)($_POST['slug'] ?? ''), $message); return;
             }
         }
         if ($action === 'preview_form') {
@@ -1292,7 +1541,9 @@ function run_admin(): void {
             try {
                 [$kind, $slug, $item] = stf_save_form(false);
             } catch (Throwable $error) {
-                stf_edit_page((string)($_POST['kind'] ?? 'news'), (string)($_POST['slug'] ?? ''), $error->getMessage()); return;
+                if (!($error instanceof InvalidArgumentException)) { stf_admin_alert('Post preview failed', $error->getMessage()); }
+                $message = $error instanceof InvalidArgumentException ? $error->getMessage() : 'The preview could not be prepared. An administrator has been notified.';
+                stf_edit_page((string)($_POST['kind'] ?? 'news'), (string)($_POST['slug'] ?? ''), $message); return;
             }
             $_SESSION['preview_uploads'] = array_slice($GLOBALS['stf_request_uploads'] ?? [], $uploadOffset);
             stf_preview_response($item, $kind, $slug, true); return;
@@ -1311,6 +1562,17 @@ function run_admin(): void {
         header('Location: /post-admin/?action=profile#users', true, 303); return;
     }
     if ($action === 'profile') { stf_profile_page(); return; }
+    if ($action === 'versions') {
+        $flash = $_SESSION['flash'] ?? null; unset($_SESSION['flash']);
+        stf_versions_page((string)($_GET['kind'] ?? ''), (string)($_GET['slug'] ?? ''), $flash); return;
+    }
+    if ($action === 'preview_revision') {
+        stf_require_admin();
+        $id = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT);
+        $revision = $id ? stf_revision($id) : null;
+        if (!$revision) { http_response_code(404); exit('Saved version not found.'); }
+        stf_preview_response(stf_decrypt($revision['payload']), $revision['kind'], $revision['slug']); return;
+    }
     if ($action === 'new_post') { stf_new_post_page(); return; }
     if ($action === 'edit') { stf_edit_page((string)($_GET['kind'] ?? 'news'), (string)($_GET['slug'] ?? '')); return; }
     if ($action === 'preview') {
